@@ -1012,7 +1012,7 @@ static void mqttPublishWallState(const WallMqttRow* rows, int count, const WallS
   }
   // Wall text/state — shares mqttLastPublishedText with the own-facts path
   // (same topic; see the contract note above the leading gate).
-  String text = wallMqttStateText(rows, count);
+  String text = wallMqttStateText(rows, count, wallShowClockKept());
   if (text != mqttLastPublishedText) {
     mqttLastPublishedText = text;
     mqttClient.publish(mqttTopic(mqttResolvedDeviceId, "text/state").c_str(), 0, true,

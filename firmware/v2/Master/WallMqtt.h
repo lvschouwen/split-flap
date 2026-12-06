@@ -303,8 +303,11 @@ inline String wallMqttAttrsJson(const WallMqttRow* rows, int count, const char* 
 
 // text/state of a wall: every grid row on its own line, boards side by side
 // on one grid row joined in column order, truncated to Home Assistant's
-// 255-character state limit.
-inline String wallMqttStateText(const WallMqttRow* rows, int count) {
+// 255-character state limit. `clockRowBlank` (a text kept under the clock,
+// #669): row 0 goes out as spaces, so the state is the text alone, as when
+// the text took the whole wall. hass-config compares the state against the
+// texts it sent (HA contract, #688).
+inline String wallMqttStateText(const WallMqttRow* rows, int count, bool clockRowBlank = false) {
   String out;
   int maxRow = -1;
   for (int i = 0; i < count; i++) {
@@ -320,7 +323,11 @@ inline String wallMqttStateText(const WallMqttRow* rows, int count) {
         if (next < 0 || rows[i].col < rows[next].col) next = i;
       }
       if (next < 0) break;
-      out += rows[next].text;
+      if (line == 0 && clockRowBlank) {
+        for (const char* c = rows[next].text; *c; c++) out += ' ';
+      } else {
+        out += rows[next].text;
+      }
       lastCol = rows[next].col;
     }
   }

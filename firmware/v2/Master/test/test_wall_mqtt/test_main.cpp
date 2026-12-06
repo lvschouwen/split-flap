@@ -142,6 +142,13 @@ static void test_boards_side_by_side_join_in_column_order() {
   TEST_ASSERT_EQUAL_STRING("12:34\nLEFT RIGHT", wallMqttStateText(swapped, 3).c_str());
 }
 
+static void test_a_text_kept_under_the_clock_reads_as_the_text_alone() {
+  WallMqttRow rows[2];
+  makeHealthy(rows);
+  rows[1].text = "  DROGER KLAAR  ";
+  TEST_ASSERT_EQUAL_STRING("     \n  DROGER KLAAR  ", wallMqttStateText(rows, 2, true).c_str());
+}
+
 static void test_state_text_keeps_to_255_characters() {
   char big[301];
   memset(big, 'A', 300);
@@ -317,6 +324,7 @@ int main(int, char**) {
   RUN_TEST(test_attrs_escape_ids_and_revs);
   RUN_TEST(test_state_text_is_one_line_per_grid_row);
   RUN_TEST(test_boards_side_by_side_join_in_column_order);
+  RUN_TEST(test_a_text_kept_under_the_clock_reads_as_the_text_alone);
   RUN_TEST(test_state_text_keeps_to_255_characters);
   RUN_TEST(test_discovery_names_the_new_topics);
   RUN_TEST(test_the_retired_entities_are_the_two_old_sensors);

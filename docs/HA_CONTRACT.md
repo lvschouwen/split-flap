@@ -38,7 +38,7 @@ The notify entity (`<id>_notify`) publishes to `text/set`, so
 | `notify.splitflap_message` | `<id>_notify` | command only (`text/set`) | — |
 | `button.splitflap_clear_text` | `<id>_text_clear` | command only (`text/clear`) | — |
 | `switch.splitflap_quiet` | `<id>_quiet` | `quiet` (`ON`/`OFF`) | — |
-| `sensor.splitflap_current_text` | `<id>_text_state` | `text/state` | — |
+| `sensor.splitflap_current_text` | `<id>_text_state` | `text/state`: one line per grid row; a text kept under the clock leaves row 0 as spaces (#688) | — |
 | `event.splitflap_text_result` | `<id>_text_result` | `text/result`, event types `shown`, `held`, `refused`, `dropped_quiet`, `dropped_busy`, `cleared` | `event_type`, `text`, `priority`, `hold`, `dwell`, `seq`, `truncated`, `unsupported` (`MqttTextResult.h`) |
 | `sensor.splitflap_faulty_units` | `<id>_units_faulty` | `units_faulty` (integer) | from `units/attrs` (`buildUnitHealthJson`, `shared/UnitHealth.h`): `width`, `faulty`, `vccMin`, `units[]` with `i`, `vmin` |
 | `sensor.splitflap_unit_supply_vcc_min` | `<id>_vcc_min` | `telemetry` → `vccMin` | `unit`, `board`, `since_s`, `under_floor` (from the discovery attribute template) |
