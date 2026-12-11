@@ -320,6 +320,9 @@ static void startJoin() {
   bootTraceMarkStage(BOOT_STAGE_JOIN);  // #504
   lastJoinDisconnectReason.store(0, std::memory_order_relaxed);  // 0 = none seen
   WiFi.persistent(false);
+  // #686: the core copies the stored name to the station netif only when STA
+  // is enabled in mode(), so the name must be set first to reach DHCP.
+  WiFi.setHostname(deviceName.c_str());
   WiFi.mode(WIFI_STA);
   // #612: addresses beside the IPv4 one — link-local always, a global one by
   // SLAAC when the router announces a prefix. Before begin(), on the station
@@ -332,7 +335,6 @@ static void startJoin() {
        attempt++) {
     delay(20);
   }
-  WiFi.setHostname(deviceName.c_str());
   WiFi.setAutoReconnect(true);
   SerialPrintln("Joining WiFi \"" + liveSettings->wifiSsid + "\" ...");
   if (liveSettings->wifiPass.length() > 0) {

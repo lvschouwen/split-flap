@@ -99,8 +99,9 @@ static void startJoin() {
   // esp_wifi credential copy stays in RAM (same rule as Master): NVS is the
   // single store and rescue must never write it.
   WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
+  // #686: the hostname reaches the netif only if set before STA is enabled.
   WiFi.setHostname(deviceName.c_str());
+  WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   Serial.println("Joining WiFi \"" + wifiSsid + "\" ...");
   if (wifiPass.length() > 0) {
