@@ -62,6 +62,7 @@
 #include "WallState.h"
 #include "WallUpdatePolicy.h"
 #include "WallWatch.h"
+#include "WifiCanary.h"  // #682
 #include "WifiService.h"  // wifiIpv6* (#612)
 #include "WearPolicy.h"
 #include "WebEndpoints.h"
@@ -180,6 +181,7 @@ void writeMaster(JsonObject root, const Gathered& g) {
   root["lastStart"]["reset"] = webResetReasonString();
   root["lastStart"]["cause"] = webBootRebootCause();
   root["network"] = serialized(netLivenessJson());
+  root["wifiCanary"] = serialized(wifiCanaryJson());  // #682
   root["crash"] = serialized(crashCtxReportJson());
   root["guard"] = serialized(bootGuardJson());
   root["brownoutGuard"] = serialized(brownoutGuardJson());  // #504

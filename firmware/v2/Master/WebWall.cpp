@@ -32,6 +32,8 @@
 //   {"name":"restart","target":{"row":"<row id>"}}       "" or absent = this master
 //   {"name":"forget-wifi"}
 //       this master forgets its WiFi and restarts into its setup network
+//   {"name":"uplink-keepalive","args":{"ms":200}}
+//       the interval of this master's echo to the gateway, 0 = off, RAM only (#682)
 //   {"name":"clear-brownout-hold"}
 //       this master's units move again after brownouts in a row held them
 //       (BrownoutGuardPolicy.h); 409 when nothing is held
@@ -75,6 +77,7 @@
 #include "WebEndpoints.h"
 #include "WebEndpointsInternal.h"
 #include "WebWallJson.h"
+#include "WifiCanary.h"  // #682
 #include "WifiService.h"
 
 namespace {
@@ -505,6 +508,16 @@ void handleClearBrownoutHold(AsyncWebServerRequest* request) {
   sendDone(request);
 }
 
+// #682: the leader's uplink keepalive interval, RAM only (a reboot returns to
+// the default). 0 = off.
+void handleUplinkKeepalive(AsyncWebServerRequest* request, JsonVariantConst body) {
+  JsonVariantConst ms = body["args"]["ms"];
+  if (!ms.is<long>() || ms.as<long>() < 0 || !wifiCanarySetKeepaliveMs((uint32_t)ms.as<long>())) {
+    return sendError(request, 400, "args.ms is 0 (off) or 50 to 10000");
+  }
+  sendDone(request);
+}
+
 // A look at the release site, or an update from what it has (#583). The
 // worker does both (ReleaseUpdate.h), one at a time. An update is refused
 // while anything else writes firmware; once it runs, the upload routes and
@@ -547,6 +560,7 @@ void handleAction(AsyncWebServerRequest* request, JsonVariant& json) {
   if (strcmp(name, "find-rows") == 0) return handleFindRows(request);
   if (strcmp(name, "forget-wifi") == 0) return handleForgetWifi(request);
   if (strcmp(name, "clear-brownout-hold") == 0) return handleClearBrownoutHold(request);
+  if (strcmp(name, "uplink-keepalive") == 0) return handleUplinkKeepalive(request, body);
   if (strcmp(name, "check-release") == 0) return handleRelease(request, false);
   if (strcmp(name, "update-from-release") == 0) return handleRelease(request, true);
   if (strcmp(name, "restart-units") == 0) return handleRestartUnits(request);

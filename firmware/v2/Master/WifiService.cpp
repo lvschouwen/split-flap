@@ -23,6 +23,7 @@
 #include "WallRows.h"   // #611: the own row's name
 #include "WallState.h"
 #include "WebEndpoints.h"
+#include "WifiCanary.h"  // #682
 #include "WifiPolicy.h"
 #include "WifiScanJson.h"
 #include "WifiTxPolicy.h"
@@ -687,6 +688,7 @@ static void publishRadioGates() {
 }
 
 void wifiServiceTick() {
+  wifiCanaryTick();  // #682
   ip6Tick();  // #612
   powerSaveTick();
   ownRowNameTick();
