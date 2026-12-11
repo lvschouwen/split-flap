@@ -188,6 +188,7 @@ class RowModel:
         self.timeline: list[tuple[int, str, str]] = []
         self.renders: list[tuple[int, str]] = []
         self.fallback_clock = fallback_clock
+        self.shows: list[tuple[int, int, str, int]] = []  # arrival, render_id, text, gen
         self.tz_known = False
         self.boot(0)
         self.connect_count = 0
@@ -306,6 +307,7 @@ class RowModel:
         lib.sh_cf_contact(self.index, now)
         if kind == "show":
             s = m.show
+            self.shows.append((now, s.render_id, s.text, s.gen))
             verdict = lib.sh_cf_accept(self.index, now, self.boot_id + self.connect_count, s.render_id)
             if verdict == 0:  # Apply
                 delay = lib.sh_render_delay(s.commit_at_ms, epoch_ms(now), 1)
@@ -469,6 +471,29 @@ class World:
         self.lib.sh_reset()
         self.master_boots += 1
         self.master_start()
+
+    # -- injected faults (all SIMULATED)
+    def reset_conn(self, row: RowModel) -> None:
+        """A stream torn down with no flush, both ends learn at once."""
+        if row.sock:
+            row.sock.reset = True
+
+    def inject_to_row(self, row: RowModel, partial: int | None = None, **body) -> None:
+        """Bytes the master's core never wrote (a replayed or truncated frame)."""
+        frame = io.frame(self.pb.ToRow(**body))
+        row.sock.m2r.write(frame if partial is None else frame[:partial], self.now)
+
+    def inject_to_master(self, row: RowModel, data: bytes) -> None:
+        row.sock.r2m.write(data, self.now)
+
+    def dhcp_change(self, row: RowModel) -> None:
+        """The row comes back from another address; its old socket is gone without a FIN."""
+        row.vanish()
+        row.peer += 1
+        row.next_dial = self.now
+
+    def close_notes(self) -> list[str]:
+        return self.notes()
 
     # -- the timeline helpers
     def minute_report(self, row: RowModel, start: int, end: int, tol: int = 200) -> list[tuple[int, str]]:
