@@ -1,0 +1,4 @@
+[10:00:00] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[10:20:00] link: split-flap-bbbbbb: not a link message
+[10:20:05] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[10:20:30] link: split-flap-bbbbbb: not a link message

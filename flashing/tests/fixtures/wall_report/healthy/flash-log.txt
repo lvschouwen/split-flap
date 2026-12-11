@@ -1,0 +1,300 @@
+[+00002.417] mqttTask up on core 0
+[+00002.418] workerTask up on core 0
+[+00002.418] clockTask up on core 1
+[+00002.476] wifi: TX power 8.5 dBm
+[+00002.476] Joining WiFi "ssid" ...
+[+00002.595] link: row image to offer: rev cfd7890, 350839 bytes, packed
+[+00002.877] wifi: power save off, the radio stays awake
+[+00003.914] Scanning I2C bus for units...
+[+00003.917] - unit at 0x01 is running sketch (fw c142eb3)
+[+00003.952] - unit at 0x02 is running sketch (fw c142eb3)
+[+00003.985] - unit at 0x03 is running sketch (fw c142eb3)
+[+00004.020] - unit at 0x04 is running sketch (fw c142eb3)
+[+00004.055] - unit at 0x05 is running sketch (fw c142eb3)
+[+00004.088] - unit at 0x06 is running sketch (fw c142eb3)
+[+00004.122] - unit at 0x07 is running sketch (fw c142eb3)
+[+00004.156] - unit at 0x08 is running sketch (fw c142eb3)
+[+00004.191] - unit at 0x09 is running sketch (fw c142eb3)
+[+00004.225] - unit at 0x0a is running sketch (fw c142eb3)
+[+00004.259] - unit at 0x0b is running sketch (fw c142eb3)
+[+00004.294] - unit at 0x0c is running sketch (fw c142eb3)
+[+00004.324] IPv6: link-local 2001:db8::1, global none
+[+00004.329] - unit at 0x0d is running sketch (fw c142eb3)
+[+00004.364] - unit at 0x0e is running sketch (fw c142eb3)
+[+00004.399] - unit at 0x0f is running sketch (fw c142eb3)
+[+00004.434] - unit at 0x10 is running sketch (fw c142eb3)
+[+00004.466] I2C scan complete. Detected 16/16 possible units.
+[+00004.918] display: probe done, width 16
+[+00004.918] reflash: boot auto-install SUPPRESSED (reflashOnBoot=false)
+[+00004.919] boot-home: staggering 16 unit(s) in batches of 1
+[+00004.919] motion: holding unit moves while the radio is busy
+[+00005.000] MQTT: connecting to broker...
+[+00005.006] WiFi connected. IP: 192.0.2.10, AP 00:00:5E:00:53:01 ch 2, rssi -51
+[+00005.017] Web server started
+[+00005.019] NTP sync (tz=CET-1CEST,M3.5.0,M10.5.0/3, server=pool.ntp.org)
+[+00005.027] mDNS up: split-flap-aaaaaa.local
+[+00005.028] mDNS also answers split-flap-rowN.local for the own row
+[+00005.071] MQTT: connected
+[23:55:55]   waiting for 1 unit(s) to come online + finish homing...
+[23:55:57] IPv6: link-local 2001:db8::1, global 2001:db8::1
+[23:55:58] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[23:56:01]   batch online + idle
+[23:56:01]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:07]   batch online + idle
+[23:56:08]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:14]   batch online + idle
+[23:56:15]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:17]   batch online + idle
+[23:56:17]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:18]   batch online + idle
+[23:56:19]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:25]   batch online + idle
+[23:56:25]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:31]   batch online + idle
+[23:56:31]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:37]   batch online + idle
+[23:56:37]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:44]   batch online + idle
+[23:56:44]   waiting for 1 unit(s) to come online + finish homing...
+[23:56:50]   batch online + idle
+[23:56:51]   waiting for 1 unit(s) to come online + finish homing...
+[23:57:00]   batch settle timed out — continuing anyway
+[23:57:00]   waiting for 1 unit(s) to come online + finish homing...
+[23:57:02]   batch online + idle
+[23:57:02]   waiting for 1 unit(s) to come online + finish homing...
+[23:57:08]   batch online + idle
+[23:57:09]   waiting for 1 unit(s) to come online + finish homing...
+[23:57:15]   batch online + idle
+[23:57:15]   waiting for 1 unit(s) to come online + finish homing...
+[23:57:22]   batch online + idle
+[23:57:22]   waiting for 1 unit(s) to come online + finish homing...
+[23:57:28]   batch online + idle
+[23:57:29] Unit 0x09 drifted: 1 new event(s), last 127 steps (de=1) — unit auto re-homing
+[23:57:29] display: ShowText "   10 Dec 26    " align=left speed=80
+[23:57:34] Waiting for display to stop
+[23:57:49] release: v2026.10.20 (master 0ac78f0, row image 0ac78f0, rescue 0ac78f0) is not newer
+[23:57:49] release: the worker's stack kept 8648 bytes free
+[23:58:04] Unit 0x09: steps-to-home drag (excess 449 > 200 steps)
+[23:58:52] Unit 0x09 drifted: 1 new event(s), last 127 steps (de=2) — unit auto re-homing
+
+===== 2026-12-11 =====
+[00:00:00] display: ShowText "   11 Dec 26    " align=left speed=80
+[00:54:08] quiet: ON (MQTT) — no flap commands
+[06:18:07] quiet: OFF (MQTT)
+[06:18:08] MQTT: text held (priority 0): DROGER KLAAR
+[06:18:08] display: ShowText "  DROGER KLAAR  " align=left speed=80
+[06:18:14] Waiting for display to stop
+[06:18:25] Unit 0x09 drifted: 1 new event(s), last 75 steps (de=3) — unit auto re-homing
+[07:04:00] MQTT: text cleared
+[07:04:01] display: ShowText "   11 Dec 26    " align=left speed=80
+[07:04:12] Waiting for display to stop
+[09:38:15] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[09:38:16] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[09:38:17] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[09:49:31] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[09:49:31] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[09:49:32] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[10:55:39] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[10:55:44] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[10:56:14] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[10:56:43] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[10:56:51] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[11:00:00] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[11:00:05] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:00:35] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:01:05] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:01:35] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:02:05] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:02:12] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[11:02:42] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[11:02:43] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[11:02:50] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:09:31] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[11:09:36] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:09:49] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[11:22:05] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[11:22:09] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[11:22:10] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[11:26:04] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[11:26:05] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[11:26:08] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[12:20:28] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[12:20:28] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[12:21:03] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[12:21:31] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[12:21:58] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[12:22:01] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[18:04:57] MQTT: text held (priority 0): WAS KLAAR
+[18:04:57] display: ShowText "   WAS KLAAR    " align=left speed=80
+[18:05:03] Waiting for display to stop
+[18:13:17] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[18:13:17] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[18:13:21] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[18:50:00] MQTT: text cleared
+[18:50:01] display: ShowText "   11 Dec 26    " align=left speed=80
+[18:50:08] Waiting for display to stop
+[18:50:32] Unit 0x09 drifted: 1 new event(s), last 36 steps (de=4) — unit auto re-homing
+[18:54:47] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[18:54:47] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[18:55:03] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[18:56:08] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[18:56:13] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[18:56:43] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[18:57:13] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[18:57:43] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[18:58:09] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[18:58:14] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[18:58:42] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[18:58:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[18:58:46] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:00:37] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:00:42] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:01:12] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:01:42] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:01:50] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:03:17] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:03:22] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:03:52] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:04:23] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:04:52] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:05:22] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:05:52] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:06:20] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:06:48] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:06:54] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:09:31] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:09:32] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:10:09] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:10:36] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:11:06] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:11:36] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:12:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:12:35] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:12:39] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:13:09] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:13:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:13:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:14:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:14:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:15:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:15:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:16:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:16:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:17:18] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:17:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:18:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:18:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:19:10] link: a connection: no Hello (0 more since the last such line)
+[19:19:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:19:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:20:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:20:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:21:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:21:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:22:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:22:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:23:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:23:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:24:16] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:24:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:25:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:25:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:26:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:26:46] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:27:10] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:27:40] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:27:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:28:17] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:28:38] link: a connection: no Hello (0 more since the last such line)
+[19:28:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:29:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:29:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:30:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:30:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:31:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:31:41] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:32:15] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:32:45] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:33:16] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:33:46] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:34:16] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:34:46] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:35:16] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:35:40] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:36:10] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:36:16] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:36:20] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:38:02] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:38:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:38:32] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:39:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:39:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:40:10] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:40:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:41:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:41:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:42:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:42:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:43:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:43:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:44:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:44:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:45:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:45:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:46:10] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:46:37] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:47:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:47:38] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:48:08] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:48:38] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:49:08] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:49:38] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:50:08] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:50:24] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:50:24] link: split-flap-bbbbbb: connection closed by the row (heard 0 s ago)
+[19:50:59] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:51:29] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:51:59] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:52:29] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:52:59] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:53:29] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:53:59] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:54:24] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:54:25] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:54:55] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:55:00] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:55:30] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:56:00] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:56:30] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:57:00] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:57:31] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[19:57:59] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:58:29] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[19:58:37] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[19:59:29] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[19:59:34] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:00:07] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:00:34] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:01:04] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:01:34] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:01:39] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[20:02:09] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[20:02:14] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:02:37] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[20:03:33] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[20:03:38] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:03:54] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[20:04:24] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[20:04:28] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[20:04:34] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[20:05:43] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[20:05:48] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:06:18] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:06:48] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:07:18] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:07:48] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:08:18] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[20:08:47] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: 200
+[20:08:52] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[20:09:27] link: split-flap-bbbbbb: connection lost (errno 104) (heard 14 s ago)
+[20:09:37] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s), it restarted

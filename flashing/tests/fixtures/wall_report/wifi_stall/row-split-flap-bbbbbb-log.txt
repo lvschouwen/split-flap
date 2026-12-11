@@ -1,0 +1,3 @@
+[0] Reset: External System
+[400] link: closed — connection lost (up 300 s, master heard 31 s ago, WiFi down)
+[401] weird line

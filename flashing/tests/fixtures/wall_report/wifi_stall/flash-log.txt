@@ -1,0 +1,6 @@
+[10:00:00] link: split-flap-bbbbbb connected from 192.0.2.21, rev cfd7890, 5 unit(s)
+[10:20:00] link: split-flap-bbbbbb: not heard from (heard 30 s ago)
+[10:20:05] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[10:20:35] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[10:21:05] wall: split-flap-bbbbbb is lost, pairing posted again to 192.0.2.21: -1
+[10:40:00] something nobody has a format for

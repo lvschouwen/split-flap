@@ -1,0 +1,24 @@
+[0] 
+[0] #######################################################
+[0] .........Split Flap ESP-01 Follower Starting...........
+[0] #######################################################
+[0] Reset: External System
+[0] Paired with split-flap-aaaaaa — starting in grace, waiting for the master
+[0] reflash: boot auto-install SUPPRESSED (reflashOnBoot=false)
+[0] Early I2C scan (post-twiboot window)...
+[1] Scanning I2C bus for units...
+[1] I2C scan complete. Detected 5 unit(s). Row width: 5
+[1] Device identity: split-flap-bbbbbb
+[1] hostname: split-flap-rowN
+[1] wifi: TX power 8.5 dBm
+[1] Joining known WiFi .....connected. IP Address: 192.0.2.21, AP 00:00:5E:00:53:01 ch 2, rssi -57
+[6] mDNS responder started
+[6] Scanning I2C bus for units...
+[7] I2C scan complete. Detected 5 unit(s). Row width: 5
+[7] boot-home: staggering 5 unit(s)
+[7] motion: holding unit moves while the radio is busy
+[20] ESP-01 row ready — waiting for its master
+[20] #######################################################
+[20] bus: on the working bus the lines rise in SDA 0.5 us, SCL 2.6 us
+[20] link: connected to the master
+[20] wifi: power save off, the radio stays awake
