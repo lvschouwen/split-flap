@@ -45,13 +45,18 @@ def minute_text(epoch_ms_: int) -> str:
 # ---- build ---------------------------------------------------------------------
 
 
+class NanopbMissing(Exception):
+    pass
+
+
 def build(out: Path):
-    """Compile the shim against the pinned nanopb runtime. Fails, never skips."""
+    """Compile the shim against the pinned nanopb runtime (Master/.pio/libdeps/native)."""
     master = V2 / "Master"
     nanopb = master / ".pio/libdeps/native/Nanopb"
     if not (nanopb / "pb_decode.c").exists():
-        subprocess.run(["pio", "pkg", "install", "-e", "native"], cwd=master, check=True,
-                       capture_output=True)
+        # The master step of scripts/check.sh installs the pinned Nanopb; tests never
+        # install or fetch anything themselves.
+        raise NanopbMissing(f"pinned Nanopb not installed at {nanopb}: run the Master native step first")
     gen = out / "gen"
     gen.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, str(nanopb / "generator/nanopb_generator.py"), "-I", str(LINK),

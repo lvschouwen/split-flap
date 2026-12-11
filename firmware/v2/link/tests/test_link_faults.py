@@ -18,7 +18,10 @@ MIN = 60_000
 
 @pytest.fixture(scope="session")
 def built(tmp_path_factory):
-    return ls.build(tmp_path_factory.mktemp("linksim"))
+    try:
+        return ls.build(tmp_path_factory.mktemp("linksim"))
+    except ls.NanopbMissing as error:
+        pytest.skip(str(error))
 
 
 @pytest.fixture
