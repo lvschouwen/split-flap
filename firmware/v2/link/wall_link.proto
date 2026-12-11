@@ -15,16 +15,39 @@ package wl;
 message Welcome {
   uint32 protocol = 1;
   string master_id = 2;
+  uint32 session = 3;             // minted at the master's start; a new one = the
+                                  // master restarted. With Show.gen it orders
+                                  // renders across reconnects (#689). 0 = legacy.
 }
 
 // Show `text` on this row. commit_at_ms is the flip instant as Unix time in
 // milliseconds on the master's clock, which the row follows over NTP;
 // 0, or a row without synced time, flips on arrival.
+//
+// gen (#689) numbers the wall's desired state, per row, rising within a
+// Welcome.session and kept across reconnects. A row applies a Show only when
+// its session is new, or it is the same session and gen is above the one it
+// applied; an equal or lower gen is a duplicate (answered with Shown, no
+// render). gen 0 = a legacy master: the row falls back to render_id per
+// connection. A text equal to what the row shows moves no flap.
+//
+// kind (#692): SHOW_CLOCK / SHOW_DATE mean the content is the time or the
+// date: the row renders it itself from its own timebase at every change,
+// whatever the link does, and `text` is only what the master shows now (used
+// until the row has synced time, and by a row that does not know the kind).
+enum ShowKind {
+  SHOW_TEXT = 0;
+  SHOW_CLOCK = 1;
+  SHOW_DATE = 2;
+}
+
 message Show {
   uint32 render_id = 1;
   uint64 commit_at_ms = 2;
   uint32 speed = 3;
   string text = 4;
+  uint32 gen = 5;
+  ShowKind kind = 6;
 }
 
 message Quiet {
@@ -130,6 +153,9 @@ message Hello {
   uint32 boot_id = 4;             // changes at every start; open jobs die with the old one
   bool rescue = 5;                // minimal boot after repeated early deaths
   uint32 width = 6;               // units on this row
+  uint32 applied_session = 7;     // the Welcome.session and Show.gen of the last Show
+  uint32 applied_gen = 8;         // this boot applied; 0 = none yet (#689). The master
+                                  // sends the desired state again only when they differ.
 }
 
 message Status {
@@ -154,6 +180,7 @@ message Status {
 message Shown {
   uint32 render_id = 1;
   uint32 late_ms = 2;             // how far past commit_at_ms it flipped; 0 = on time
+  uint32 gen = 3;                 // the Show.gen this answers; 0 = legacy
 }
 
 enum OpPhase {
