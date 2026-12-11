@@ -22,9 +22,28 @@ static bool lastFrameClean = false;
 
 uint32_t busRendersSettled() { return rendersSettled; }
 
+// The units are asked as well: one that restarted (it homes to blank) or was
+// moved by hand since would otherwise keep showing the wrong letter.
 bool busShowsFrame(const String& segment) {
-  return lastFrameValid && !reshowPending &&
-         followerFrameUnchanged(lastFrameClean, lastFrame.c_str(), segment.c_str(), displayWidth);
+#if SERIAL_ENABLE == false
+  if (!lastFrameValid || reshowPending ||
+      !followerFrameUnchanged(lastFrameClean, lastFrame.c_str(), segment.c_str(), displayWidth)) {
+    return false;
+  }
+  if ((int32_t)(millis() - busProbeInhibitedUntilMs()) < 0) return false;
+  if (reflashInProgress(reflashProgress)) return false;
+  for (int i = 0; i < displayWidth && i < UNITS_AMOUNT; i++) {
+    if (!unitDrivable(unitFacts[i])) continue;  // not driven by a render either (#405)
+    const char c = i < (int)segment.length() ? segment[i] : ' ';
+    int shown = -1;
+    if (!unitReadDisplayedLetter(unitBus, (uint8_t)toI2cAddress(i), shown)) return false;
+    if (shown != (int)flapLetterOrBlank(c)) return false;
+  }
+  return true;
+#else
+  (void)segment;
+  return false;
+#endif
 }
 
 void busFrameUnsure() { lastFrameClean = false; }

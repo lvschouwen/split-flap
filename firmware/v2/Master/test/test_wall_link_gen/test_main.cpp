@@ -139,6 +139,24 @@ static void test_a_forgotten_text_is_taken_again() {
   TEST_ASSERT_TRUE(WlShowVerdict::Apply == wlRowJudgeShow(held, SESSION, 5));
 }
 
+// The row told its master (Hello or Shown) it holds gen 5, then went blank
+// (LeaderLost between its Hello and the Welcome) or into rescue mode: the
+// master would skip the resend, so the row dials again to say so.
+static void test_a_row_that_forgot_what_it_told_its_master_dials_again() {
+  WlShowHeld told;
+  wlRowNoteTaken(told, SESSION, 5);
+  WlShowHeld held = told;
+  TEST_ASSERT_FALSE(wlRowMustRedial(told, held));
+  wlRowForget(held);
+  TEST_ASSERT_TRUE(wlRowMustRedial(told, held));
+  // Nothing was claimed (an old master, a row that held nothing): no redial.
+  TEST_ASSERT_FALSE(wlRowMustRedial(WlShowHeld{}, WlShowHeld{}));
+  // A newer text taken since is no reason to dial.
+  WlShowHeld newer;
+  wlRowNoteTaken(newer, SESSION, 6);
+  TEST_ASSERT_FALSE(wlRowMustRedial(told, newer));
+}
+
 static void test_the_master_resends_only_when_the_row_holds_something_else() {
   TEST_ASSERT_FALSE(wlMasterResendNeeded(SESSION, 5, SESSION, 5));
   TEST_ASSERT_TRUE(wlMasterResendNeeded(SESSION, 5, SESSION, 4));
@@ -365,6 +383,7 @@ int main(int, char**) {
   RUN_TEST(test_a_stale_or_duplicate_show_across_a_reconnect_is_not_applied);
   RUN_TEST(test_a_legacy_master_is_judged_by_render_id_and_leaves_nothing_held);
   RUN_TEST(test_a_forgotten_text_is_taken_again);
+  RUN_TEST(test_a_row_that_forgot_what_it_told_its_master_dials_again);
   RUN_TEST(test_the_master_resends_only_when_the_row_holds_something_else);
   RUN_TEST(test_a_jobs_end_goes_only_to_the_session_that_asked);
   RUN_TEST(test_three_closes_in_ten_minutes_make_a_working_link_degraded);

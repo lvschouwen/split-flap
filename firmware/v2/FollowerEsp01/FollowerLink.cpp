@@ -40,6 +40,7 @@ uint8_t wire[WL_PREFIX_MAX + wl_ToMaster_size];
 
 bool welcomed = false;
 uint32_t linkSession = 0;  // the master's Welcome.session on this connection (#689)
+WlShowHeld toldHeld;       // what this connection's master was told the row holds
 WlLinkHealth health;       // why the last connection ended, how often lately (#689)
 uint32_t bootId = 0;
 uint32_t connectCount = 0;
@@ -174,6 +175,7 @@ void drop(const __FlashStringHelper* why, FollowerLinkClose kind, WlCloseReason 
   releaseUnitsDoc();
   welcomed = false;
   dialled = false;
+  toldHeld = WlShowHeld{};
   logOn = false;
   offerPending = false;  // the master offers again on the next connection
   dropCount++;
@@ -222,9 +224,9 @@ void sendHello() {
   h.boot_id = bootId;
   h.rescue = rescueActive();
   h.width = (uint32_t)displayWidth;
-  const WlShowHeld held = clusterShowHeld();  // #689: the master resends only on a difference
-  h.applied_session = held.session;
-  h.applied_gen = held.gen;
+  toldHeld = clusterShowHeld();  // #689: the master resends only on a difference
+  h.applied_session = toldHeld.session;
+  h.applied_gen = toldHeld.gen;
   send();
 }
 
@@ -506,7 +508,7 @@ void handleShow(const wl_Show& s) {
   out.which_body = wl_ToMaster_shown_tag;
   out.body.shown.render_id = s.render_id;
   out.body.shown.gen = s.gen;
-  send();
+  if (send()) toldHeld = clusterShowHeld();
 }
 
 void handle(const wl_ToRow& m, const FollowerClusterView& view) {
@@ -691,6 +693,11 @@ bool readFromMaster(const FollowerClusterView& view) {
 // The Welcome wait, the silence check, then what goes up to the master. Any
 // step may drop the connection, so each later one asks again.
 void welcomedTick(const FollowerClusterView& view) {
+  if (wlRowMustRedial(toldHeld, clusterShowHeld())) {
+    drop(F("the text it was told of is no longer shown"), FollowerLinkClose::Plain,
+         WlCloseReason::Resync);
+    return;
+  }
   if (!welcomed) {
     if (followerLinkElapsed(millis(), connectedAtMs, FOLLOWER_LINK_WELCOME_TIMEOUT_MS)) {
       drop(F("no Welcome"), FollowerLinkClose::NoWelcome, WlCloseReason::NoGreeting);

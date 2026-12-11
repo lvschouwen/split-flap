@@ -28,6 +28,7 @@ enum class WlCloseReason : uint8_t {
   NoMaster,      // the row has no master to reach (unpaired, WiFi down)
   Unreachable,   // the master could not be dialled
   TableChanged,  // the master's rows table changed: every row dials again
+  Resync,        // the row stopped showing what it had told the master it holds
   Other,
 };
 
@@ -47,6 +48,7 @@ inline const char* wlCloseReasonName(WlCloseReason r) {
     case WlCloseReason::NoMaster: return "no-master";
     case WlCloseReason::Unreachable: return "unreachable";
     case WlCloseReason::TableChanged: return "table-changed";
+    case WlCloseReason::Resync: return "resync";
     case WlCloseReason::Other: return "other";
   }
   return "?";

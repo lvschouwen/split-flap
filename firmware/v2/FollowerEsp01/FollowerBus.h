@@ -69,7 +69,8 @@ bool busRowMoving();
 void busShowSegment(const String& segment, int webSpeed);
 // #689: would rendering `segment` command what the units already show? True
 // only after a render whose every write landed and read back, with no unit
-// job or re-show since (FollowerPolicy.h followerFrameUnchanged).
+// job or re-show since (FollowerPolicy.h followerFrameUnchanged), and every
+// drivable unit reading back its letter now. A few I2C reads, no motion.
 bool busShowsFrame(const String& segment);
 // A unit job is about to run: a drum may move, so the last render no longer
 // speaks for what the row shows.

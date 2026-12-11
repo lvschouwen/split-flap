@@ -44,6 +44,14 @@ inline void wlRowNoteTaken(WlShowHeld& held, uint32_t session, uint32_t gen) {
 
 inline void wlRowForget(WlShowHeld& held) { held = WlShowHeld{}; }
 
+// The row told this connection's master it holds `told` (its Hello, then each
+// Shown it sent). Must it dial again? Yes once it no longer holds anything
+// (it blanked, showed its clock, went to rescue mode): the master would go
+// on believing it, and only a new Hello can say otherwise.
+inline bool wlRowMustRedial(const WlShowHeld& told, const WlShowHeld& held) {
+  return told.gen != 0 && held.gen == 0;
+}
+
 // Must the master send its desired text again to a row that just said Hello?
 // Only a row that reports holding exactly this session's desired gen is spared.
 inline bool wlMasterResendNeeded(uint32_t session, uint32_t desiredGen, uint32_t appliedSession,

@@ -328,7 +328,8 @@ bool clusterHandleShow(uint32_t session, uint32_t gen, const String& text, int s
                        uint64_t commitAtMs) {
   if (!clusterFollowerContact(policyState, millis())) return false;  // not paired
   stageRender(text, speed, commitAtMs);
-  wlRowNoteTaken(heldShow, session, gen);
+  // Rescue mode drops every text unshown: it holds nothing, and claims nothing.
+  if (!rescueActive()) wlRowNoteTaken(heldShow, session, gen);
   return true;
 }
 

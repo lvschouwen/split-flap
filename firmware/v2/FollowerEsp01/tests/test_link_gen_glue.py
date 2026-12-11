@@ -33,10 +33,23 @@ def test_a_show_is_judged_by_session_and_gen_and_answered_with_its_gen() -> None
 
 
 def test_hello_reports_what_the_row_holds() -> None:
-    hello = _body(_code("FollowerLink.cpp"), "void sendHello() {")
-    assert "clusterShowHeld()" in hello
-    assert "h.applied_session = held.session;" in hello
-    assert "h.applied_gen = held.gen;" in hello
+    link = _code("FollowerLink.cpp")
+    hello = _body(link, "void sendHello() {")
+    assert "toldHeld = clusterShowHeld();" in hello
+    assert "h.applied_session = toldHeld.session;" in hello
+    assert "h.applied_gen = toldHeld.gen;" in hello
+    show = _body(link, "void handleShow(const wl_Show& s) {")
+    assert "if (send()) toldHeld = clusterShowHeld();" in show
+    assert "toldHeld = WlShowHeld{};" in _body(link, "void drop(const __FlashStringHelper* why")
+
+
+def test_a_row_that_forgot_what_it_told_dials_again_before_anything_else() -> None:
+    tick = _body(_code("FollowerLink.cpp"), "void welcomedTick(const FollowerClusterView& view) {")
+    redial = tick.index("if (wlRowMustRedial(toldHeld, clusterShowHeld())) {")
+    assert redial < tick.index("if (!welcomed) {")
+    assert "WlCloseReason::Resync" in tick[redial:tick.index("if (!welcomed) {")]
+    taken = _body(_code("FollowerCluster.cpp"), "bool clusterHandleShow(")
+    assert "if (!rescueActive()) wlRowNoteTaken(heldShow, session, gen);" in taken
 
 
 def test_the_held_text_is_forgotten_whenever_the_flaps_stop_showing_it() -> None:
@@ -54,7 +67,6 @@ def test_the_held_text_is_forgotten_whenever_the_flaps_stop_showing_it() -> None
     assert "wlRowForget(heldShow);" in legacy
     taken = _body(cluster, "bool clusterHandleShow(")
     assert taken.index("clusterFollowerContact(policyState, millis())") < taken.index("stageRender(")
-    assert "wlRowNoteTaken(heldShow, session, gen);" in taken
 
 
 def test_the_same_text_moves_no_flap() -> None:
@@ -63,8 +75,11 @@ def test_the_same_text_moves_no_flap() -> None:
     assert drain.index("if (busShowsFrame(text)) {") < drain.index("busShowSegment(text, speed);")
     render = _code("FollowerBusRender.cpp")
     shows = _body(render, "bool busShowsFrame(const String& segment) {")
-    assert "lastFrameValid && !reshowPending" in shows
+    assert "!lastFrameValid || reshowPending" in shows
     assert "followerFrameUnchanged(lastFrameClean," in shows
+    # The units themselves are asked before nothing is written.
+    assert shows.index("followerFrameUnchanged(") < shows.index("unitReadDisplayedLetter(unitBus,")
+    assert "if (shown != (int)flapLetterOrBlank(c)) return false;" in shows
     segment = _body(render, "void busShowSegment(const String& segment, int webSpeed) {")
     assert segment.index("lastFrameClean = true;") < segment.index("writeToUnit(i, letter, speed);")
     assert "lastFrameClean = false;" in _body(render, "static int writeToUnit(")
