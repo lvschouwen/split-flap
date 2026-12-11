@@ -11,6 +11,7 @@
 #include <Arduino.h>
 
 #include "FollowerPolicy.h"
+#include "WallLinkGen.h"
 
 struct FollowerClusterView {
   ClusterFollowerPhase phase = ClusterFollowerPhase::Standalone;
@@ -48,9 +49,18 @@ void clusterLoopTick();
 void clusterPair(const String& masterId, const String& masterHost);
 // The link reached Welcome: contact, and a new render sequence under `epoch`.
 void clusterMasterConnected(uint32_t epoch);
+// A legacy master's text (no session or gen): the render_id rule per
+// connection decides.
 ClusterRenderVerdict clusterHandleRender(uint32_t epoch, uint32_t seq,
                                           const String& text, int speed,
                                           uint64_t commitAtMs);
+// #689 (../link/WallLinkGen.h): is a numbered text new, a duplicate, or legacy?
+WlShowVerdict clusterJudgeShow(uint32_t session, uint32_t gen);
+// Takes a numbered text judged Apply; false when the row is not paired.
+bool clusterHandleShow(uint32_t session, uint32_t gen, const String& text, int speed,
+                       uint64_t commitAtMs);
+// What this row holds of the master's desired state, for its Hello.
+WlShowHeld clusterShowHeld();
 bool clusterHandlePing();
 // Release by the master: forgets the pairing and blanks the row. Idempotent.
 void clusterHandleLeave();

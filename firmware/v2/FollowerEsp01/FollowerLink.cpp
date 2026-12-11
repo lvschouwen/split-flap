@@ -25,6 +25,7 @@
 #include "FollowerUpdatePolicy.h"
 #include "FollowerWeb.h"
 #include "FollowerWifi.h"
+#include "WallLinkHealth.h"
 #include "WallLinkLogDamp.h"
 #include "WallLinkStream.h"
 
@@ -38,6 +39,8 @@ wl_ToMaster out;
 uint8_t wire[WL_PREFIX_MAX + wl_ToMaster_size];
 
 bool welcomed = false;
+uint32_t linkSession = 0;  // the master's Welcome.session on this connection (#689)
+WlLinkHealth health;       // why the last connection ended, how often lately (#689)
 uint32_t bootId = 0;
 uint32_t connectCount = 0;
 uint32_t dropCount = 0;
@@ -59,6 +62,7 @@ struct LinkOp {
   uint32_t opId = 0;
   uint32_t seq = 0;  // its name in the staged-op and result slots
   FollowerOpKind kind = FollowerOpKind::None;
+  uint32_t session = 0;  // the master session that asked for it (#689)
 };
 LinkOp linkOp;
 
@@ -157,9 +161,10 @@ void logClosed(const __FlashStringHelper* why, int unacked) {
   SerialPrintln(F(")"));
 }
 
-void drop(const __FlashStringHelper* why, FollowerLinkClose kind = FollowerLinkClose::Plain) {
+void drop(const __FlashStringHelper* why, FollowerLinkClose kind, WlCloseReason reason) {
   const int unacked = unackedBytes();
   if (sock.connected() || welcomed || dialled) logClosed(why, unacked);
+  wlHealthNoteClose(health, reason, welcomed, millis());
   if (followerLinkUplinkFailed(kind, unacked, uplinkAck)) {
     followerTxUplinkFailed(why);
   }
@@ -186,7 +191,7 @@ bool writeWire(size_t n) {
     followerLinkNoteWrite(uplinkAck, (size_t)sock.availableForWrite(), TCP_SND_BUF, millis());
     return true;
   }
-  drop(F("write failed"), FollowerLinkClose::WriteFailed);
+  drop(F("write failed"), FollowerLinkClose::WriteFailed, WlCloseReason::WriteFailed);
   return false;
 }
 
@@ -217,6 +222,9 @@ void sendHello() {
   h.boot_id = bootId;
   h.rescue = rescueActive();
   h.width = (uint32_t)displayWidth;
+  const WlShowHeld held = clusterShowHeld();  // #689: the master resends only on a difference
+  h.applied_session = held.session;
+  h.applied_gen = held.gen;
   send();
 }
 
@@ -298,6 +306,7 @@ void handleOp(const wl_Op& o) {
   linkOp.opId = o.op_id;
   linkOp.seq = seq;
   linkOp.kind = plan.kind;
+  linkOp.session = linkSession;
   fillOpState(o.op_id, wl_OpPhase_OP_RUNNING, 0, 0);
   send();
 }
@@ -310,6 +319,13 @@ void opTick() {
   const MaintResult& result = unitOpResult();
   const OpResultState state = opResultQuery(result, linkOp.seq);
   if (state == OpResultState::Pending) return;
+  if (!wlOpReportOwed(linkOp.session, linkSession)) {
+    // #689: asked for by a master that has restarted since; the op_id is
+    // not this one's to hear.
+    linkOp.active = false;
+    unitsDue = true;
+    return;
+  }
 
   bool sent = false;
   if (state == OpResultState::Expired) {
@@ -470,16 +486,40 @@ void eventsTick() {
   if (sendWhenRoom()) followerEvents().pop();
 }
 
+// #689: a numbered text is taken by (session, gen); a duplicate is answered
+// with Shown and rendered nothing. A legacy master's goes by render_id.
+void handleShow(const wl_Show& s) {
+  bool answer = true;
+  switch (clusterJudgeShow(linkSession, s.gen)) {
+    case WlShowVerdict::Legacy:
+      answer = clusterHandleRender(bootId + connectCount, s.render_id, String(s.text),
+                                   (int)s.speed, s.commit_at_ms) == ClusterRenderVerdict::Apply;
+      break;
+    case WlShowVerdict::Apply:
+      answer = clusterHandleShow(linkSession, s.gen, String(s.text), (int)s.speed, s.commit_at_ms);
+      break;
+    case WlShowVerdict::Duplicate:
+      break;
+  }
+  if (!answer) return;
+  wlClear(out);
+  out.which_body = wl_ToMaster_shown_tag;
+  out.body.shown.render_id = s.render_id;
+  out.body.shown.gen = s.gen;
+  send();
+}
+
 void handle(const wl_ToRow& m, const FollowerClusterView& view) {
   lastHeardMs = millis();
   msgHeardMs = lastHeardMs;
   if (!welcomed) {
     if (m.which_body != wl_ToRow_welcome_tag ||
         !followerLinkMasterAccepted(view.leaderName.c_str(), m.body.welcome.master_id)) {
-      drop(F("not the master this row is paired with"));
+      drop(F("not the master this row is paired with"), FollowerLinkClose::Plain, WlCloseReason::Refused);
       return;
     }
     welcomed = true;
+    linkSession = m.body.welcome.session;
     connectCount++;
     backoffMs = 0;
     // A new connection is a new render sequence: the master numbers renders
@@ -492,17 +532,9 @@ void handle(const wl_ToRow& m, const FollowerClusterView& view) {
   }
   clusterHandlePing();  // any message from the master is contact
   switch (m.which_body) {
-    case wl_ToRow_show_tag: {
-      const wl_Show& s = m.body.show;
-      if (clusterHandleRender(bootId + connectCount, s.render_id, String(s.text), (int)s.speed,
-                              s.commit_at_ms) == ClusterRenderVerdict::Apply) {
-        wlClear(out);
-        out.which_body = wl_ToMaster_shown_tag;
-        out.body.shown.render_id = s.render_id;
-        send();
-      }
+    case wl_ToRow_show_tag:
+      handleShow(m.body.show);
       break;
-    }
     case wl_ToRow_quiet_tag:
       clusterNoteLeaderQuiet(m.body.quiet.on);
       break;
@@ -547,7 +579,7 @@ void handle(const wl_ToRow& m, const FollowerClusterView& view) {
     case wl_ToRow_release_tag:
       clusterHandleLeave();
       followerWifiSetHostName("");  // #611: the place's name leaves with the master
-      drop(F("released by the master"));
+      drop(F("released by the master"), FollowerLinkClose::Plain, WlCloseReason::Released);
       break;
     default:
       break;  // a message this build does not act on yet
@@ -572,13 +604,15 @@ void linkLoopTick() {
   lastPassMs = passMs;
 
   if (!paired || WiFi.status() != WL_CONNECTED) {
-    if (sock.connected() || welcomed) drop(F("no master to talk to"));
+    if (sock.connected() || welcomed) {
+      drop(F("no master to talk to"), FollowerLinkClose::Plain, WlCloseReason::NoMaster);
+    }
     return;
   }
 
   if (sock.connected() && (strcmp(dialledId, view.leaderName.c_str()) != 0 ||
                            strcmp(dialledHost, view.leaderHost.c_str()) != 0)) {
-    drop(F("paired with another master"));
+    drop(F("paired with another master"), FollowerLinkClose::Plain, WlCloseReason::PeerChanged);
     return;
   }
 
@@ -600,16 +634,16 @@ namespace {
 // this row): without the drop the next pass would dial again at once.
 void dialMaster(const FollowerClusterView& view) {
   if (dialled && welcomed) {
-    drop(F("connection lost"), FollowerLinkClose::Lost);
+    drop(F("connection lost"), FollowerLinkClose::Lost, WlCloseReason::Lost);
   } else if (dialled) {
-    drop(F("closed by the master before Welcome"));
+    drop(F("closed by the master before Welcome"), FollowerLinkClose::Plain, WlCloseReason::ClosedByPeer);
   }
   if ((int32_t)(millis() - nextDialMs) < 0) return;
   char host[48];
   if (!followerLinkHostPart(view.leaderHost.c_str(), host, sizeof(host))) return;
   sock.setTimeout(FOLLOWER_LINK_CONNECT_TIMEOUT_MS);
   if (!sock.connect(host, WALL_LINK_PORT)) {
-    drop(F("master not reachable"));
+    drop(F("master not reachable"), FollowerLinkClose::Plain, WlCloseReason::Unreachable);
     return;
   }
   sock.setTimeout(FOLLOWER_LINK_WRITE_TIMEOUT_MS);
@@ -646,7 +680,7 @@ bool readFromMaster(const FollowerClusterView& view) {
         if (!sock.connected()) return false;
       }
       if (reader.peek() == WlFeed::Bad) {
-        drop(F("malformed message"));
+        drop(F("malformed message"), FollowerLinkClose::Plain, WlCloseReason::Malformed);
         return false;
       }
     }
@@ -659,12 +693,12 @@ bool readFromMaster(const FollowerClusterView& view) {
 void welcomedTick(const FollowerClusterView& view) {
   if (!welcomed) {
     if (followerLinkElapsed(millis(), connectedAtMs, FOLLOWER_LINK_WELCOME_TIMEOUT_MS)) {
-      drop(F("no Welcome"), FollowerLinkClose::NoWelcome);
+      drop(F("no Welcome"), FollowerLinkClose::NoWelcome, WlCloseReason::NoGreeting);
     }
     return;
   }
   if (followerLinkMasterSilent(millis(), lastHeardMs)) {
-    drop(F("master not heard from"));
+    drop(F("master not heard from"), FollowerLinkClose::Plain, WlCloseReason::NotHeard);
     return;
   }
   opTick();
@@ -688,5 +722,7 @@ FollowerLinkView linkViewGet() {
   v.connected = welcomed;
   v.connects = connectCount;
   v.drops = dropCount;
+  v.health = health;
+  v.state = wlLinkState(health, dialled || welcomed, welcomed, millis());
   return v;
 }

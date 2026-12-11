@@ -67,6 +67,13 @@ bool busRowMoving();
 // width, write per-unit letter indexes, wait, verify + resend (v1 #106).
 // Blocking for the whole flap time — loop() only.
 void busShowSegment(const String& segment, int webSpeed);
+// #689: would rendering `segment` command what the units already show? True
+// only after a render whose every write landed and read back, with no unit
+// job or re-show since (FollowerPolicy.h followerFrameUnchanged).
+bool busShowsFrame(const String& segment);
+// A unit job is about to run: a drum may move, so the last render no longer
+// speaks for what the row shows.
+void busFrameUnsure();
 
 // Probe-inhibit deadline (v1 #88): armed by the reboot-to-bootloader op so
 // runtime probes never hit the twiboot window and pin it alive.

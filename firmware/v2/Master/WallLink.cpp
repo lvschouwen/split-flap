@@ -473,6 +473,8 @@ void acceptRows(uint32_t nowMs) {
         lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count)) == 0;
     // Messages are small and each is wanted now: do not wait to fill a segment.
     lwip_setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
+    // #689: minted with the radio up, so the hardware RNG has its entropy.
+    if (core->sessionId() == 0) core->setSession(esp_random() | 1);
     const int conn = ready ? core->accept(nowMs, hooks) : -1;
     if (conn < 0) {
       hooks.note(-1, -1, ready ? "refused, no room" : "refused, socket options failed");
@@ -485,9 +487,9 @@ void acceptRows(uint32_t nowMs) {
 }
 
 // The socket of `conn` is gone or useless: tell the core, then close it.
-void lost(int conn, const char* why) {
+void lost(int conn, const char* why, WlCloseReason reason, uint32_t nowMs) {
   hooks.note(conn, core->conns[conn].row, why);
-  core->closed(conn);
+  core->closed(conn, reason, nowMs);
   closeSocket(sockets[conn]);
 }
 
@@ -502,11 +504,11 @@ void readRows(const fd_set& readable, uint32_t nowMs) {
         continue;
       }
       if (n == 0) {
-        lost(conn, "connection closed by the row");
+        lost(conn, "connection closed by the row", WlCloseReason::ClosedByPeer, nowMs);
       } else if (!wouldBlock(errno)) {
         char why[40];
         snprintf(why, sizeof(why), "connection lost (errno %d)", errno);
-        lost(conn, why);
+        lost(conn, why, WlCloseReason::Lost, nowMs);
       }
       break;
     }
@@ -634,6 +636,7 @@ void publish(uint32_t nowMs) {
     factsDirty[row] = false;
     facts[row].contact = core->rows[row].contact;
     facts[row].textApplied = wallRowTextApplied(core->rows[row].text);
+    facts[row].linkState = wallRowLinkState(core->rows[row].contact, core->rows[row].text, nowMs);
     wallStatePublishLink(row, facts[row]);
   }
 }
@@ -707,12 +710,12 @@ void sendRelease(uint32_t nowMs) {
   wallStateReleaseAnswered();
 }
 
-void flushRows() {
+void flushRows(uint32_t nowMs) {
   for (int conn = 0; conn < WALL_LINK_MAX_CONNS; conn++) {
     Socket& s = sockets[conn];
     if (s.fd < 0) continue;
     flushTail(s);
-    if (s.broken) lost(conn, "connection lost while writing");
+    if (s.broken) lost(conn, "connection lost while writing", WlCloseReason::WriteFailed, nowMs);
   }
 }
 
@@ -739,7 +742,7 @@ void pass() {
   offerImage(nowMs);
   sendRestarts(nowMs);
   sendRelease(nowMs);
-  flushRows();
+  flushRows(nowMs);
   publish(nowMs);
 }
 

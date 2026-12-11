@@ -12,6 +12,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "WallLinkGen.h"
+#include "WallLinkHealth.h"
 #include "WallLinkStream.h"
 
 // The master writes a Ping to a connection it has not written to for this long.
@@ -49,6 +51,7 @@ struct WallRowContact {
   uint32_t lastHeardMs = 0;
   uint32_t lastSentMs = 0;
   uint32_t bootId = 0;
+  WlLinkHealth health;      // why the last connection ended, how often lately (#689)
 };
 
 inline void wallRowConnected(WallRowContact& c, uint32_t nowMs) {
@@ -59,7 +62,9 @@ inline void wallRowConnected(WallRowContact& c, uint32_t nowMs) {
   c.lastSentMs = nowMs;
 }
 
-inline void wallRowDropped(WallRowContact& c) {
+inline void wallRowDropped(WallRowContact& c, WlCloseReason why = WlCloseReason::Other,
+                           uint32_t nowMs = 0) {
+  wlHealthNoteClose(c.health, why, c.helloSeen, nowMs);
   c.connected = false;
   c.helloSeen = false;
   c.busy = false;
@@ -134,13 +139,17 @@ struct WallRowText {
   uint64_t commitAtMs = 0;  // flip instant, Unix ms; 0 = on arrival
   uint32_t renderId = 0;    // 0 = nothing was ever shown on this row
   uint32_t shownId = 0;     // the last render the row reported applied
+  uint32_t gen = 0;         // the desired state's number (WallLinkGen.h); 0 = none yet
   uint16_t speed = 0;
   bool pending = false;     // not yet written to the connection
 };
 
-// Replaces whatever was waiting. False when the row already has (or is about
-// to get) exactly this text at this speed.
-inline bool wallRowTextSet(WallRowText& t, const char* text, uint16_t speed, uint64_t commitAtMs) {
+// Replaces whatever was waiting, as desired state number `gen` (the caller's
+// counter, rising over every row: a row index may be another board's after a
+// table change). False, and the gen kept, when the row already has (or is
+// about to get) exactly this text at this speed.
+inline bool wallRowTextSet(WallRowText& t, const char* text, uint16_t speed, uint64_t commitAtMs,
+                           uint32_t gen = 0) {
   char cut[sizeof(t.text)];
   strncpy(cut, text, sizeof(cut) - 1);
   cut[sizeof(cut) - 1] = 0;
@@ -149,6 +158,7 @@ inline bool wallRowTextSet(WallRowText& t, const char* text, uint16_t speed, uin
   t.speed = speed;
   t.commitAtMs = commitAtMs;
   t.renderId++;
+  t.gen = gen;
   t.pending = true;
   return true;
 }
@@ -166,10 +176,38 @@ inline bool wallRowTextDue(const WallRowText& t, const WallRowContact& c) {
   return t.pending && c.connected && c.helloSeen && !c.busy;
 }
 
+// A new connection whose Hello says the row holds (appliedSession,
+// appliedGen): the text goes out again only when that is not this session's
+// desired state; a row that holds it is counted as having shown it.
+inline void wallRowTextReconnected(WallRowText& t, uint32_t session, uint32_t appliedSession,
+                                   uint32_t appliedGen) {
+  if (wlMasterResendNeeded(session, t.gen, appliedSession, appliedGen)) {
+    wallRowTextResend(t);
+    return;
+  }
+  t.pending = false;
+  t.shownId = t.renderId;
+}
+
 inline void wallRowTextSent(WallRowText& t) { t.pending = false; }
-inline void wallRowTextShown(WallRowText& t, uint32_t renderId) { t.shownId = renderId; }
+// A Shown names its render (every row) and its gen (a row that knows gens):
+// by gen when it carries one, so the answer to a duplicate counts as well.
+inline void wallRowTextShown(WallRowText& t, uint32_t renderId, uint32_t gen = 0) {
+  if (gen != 0) {
+    if (gen == t.gen) t.shownId = t.renderId;
+    return;
+  }
+  t.shownId = renderId;
+}
 inline bool wallRowTextApplied(const WallRowText& t) {
   return !t.pending && t.renderId != 0 && t.shownId == t.renderId;
+}
+
+// Down, recovering (connected, the latest text not yet reported shown), up or
+// degraded (WallLinkHealth.h). A row with no text yet has nothing to recover.
+inline WlLinkState wallRowLinkState(const WallRowContact& c, const WallRowText& t, uint32_t nowMs) {
+  const bool up = c.connected && c.helloSeen;
+  return wlLinkState(c.health, up, t.renderId == 0 || wallRowTextApplied(t), nowMs);
 }
 
 // ---- a unit job: one at a time per row -------------------------------------------

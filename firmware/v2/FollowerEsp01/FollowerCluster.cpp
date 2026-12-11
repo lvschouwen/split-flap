@@ -36,6 +36,10 @@ static String renderText;
 static int renderSpeed = 80;
 static uint32_t renderDueMs = 0;
 
+// #689: the (session, gen) of the master's text this row took; forgotten
+// whenever the flaps stop showing it, so the master sends it again.
+static WlShowHeld heldShow;
+
 // The row is blanked by rendering a full-width space frame; track what the
 // row currently shows so blank transitions don't re-flap a blank row.
 static bool rowIsBlank = true;
@@ -109,6 +113,9 @@ static void persistMembership() {
                                 leaderTz.c_str(), blob, givenHostName.c_str())) {
     followerMembershipClear(blob);
   }
+  uint8_t stored[FOLLOWER_MEMBERSHIP_BLOB_LEN];
+  for (int i = 0; i < FOLLOWER_MEMBERSHIP_BLOB_LEN; i++) stored[i] = EEPROM.read(i);
+  if (!followerMembershipChanged(stored, blob)) return;
   for (int i = 0; i < FOLLOWER_MEMBERSHIP_BLOB_LEN; i++) {
     EEPROM.write(i, blob[i]);
   }
@@ -139,6 +146,9 @@ static void clusterBookkeepingTick() {
     if (clusterFollowerTick(policyState, millis())) {
       SerialPrint(F("cluster: phase -> "));
       SerialPrintln(followerPhaseName(policyState.phase));
+      // #689: the row now blanks or shows its own clock: the master's text
+      // is no longer held, and the master is to send it again.
+      if (followerPhaseShowsBlank(policyState.phase)) wlRowForget(heldShow);
     }
   }
 }
@@ -188,6 +198,7 @@ void clusterLoopTick() {
   // the bus is untouchable — an accepted text is dropped unshown.
   if (rescueActive()) {
     renderPending = false;
+    wlRowForget(heldShow);  // #689: nothing it is sent is shown
     return;
   }
 
@@ -228,7 +239,13 @@ void clusterLoopTick() {
     String text = renderText;
     int speed = renderSpeed;
     renderPending = false;
-    busShowSegment(text, speed);
+    // #689: the text the row shows already (a resend after a reconnect, a
+    // restarted master) moves no flap.
+    if (busShowsFrame(text)) {
+      SerialPrintln(F("cluster: text unchanged — nothing to move"));
+    } else {
+      busShowSegment(text, speed);
+    }
     rowIsBlank = text.length() == 0;
     clockShowing = false;  // leader content replaced the fallback (#342)
   }
@@ -247,6 +264,7 @@ void clusterPair(const String& masterId, const String& masterHost) {
     clockSetupChanged();
     leaderQuiet = false;
     renderPending = false;
+    wlRowForget(heldShow);
   }
   if (leaderHost != masterHost) clockSetupChanged();  // the time server moved with it
   leaderName = masterId;
@@ -280,22 +298,41 @@ bool clusterSetHostName(const String& hostName) {
   return true;
 }
 
+static void stageRender(const String& text, int speed, uint64_t commitAtMs) {
+  bool synced = false;
+  uint64_t nowMs = nowEpochMs(synced);
+  heldSpeed = speed;
+  renderText = text;
+  renderSpeed = speed;
+  renderDueMs = millis() + clusterRenderDelayMs(commitAtMs, nowMs, synced);
+  renderPending = true;
+}
+
 ClusterRenderVerdict clusterHandleRender(uint32_t epoch, uint32_t seq,
                                           const String& text, int speed,
                                           uint64_t commitAtMs) {
   ClusterRenderVerdict verdict =
       clusterFollowerAcceptRender(policyState, millis(), epoch, seq);
   if (verdict == ClusterRenderVerdict::Apply) {
-    bool synced = false;
-    uint64_t nowMs = nowEpochMs(synced);
-    heldSpeed = speed;
-    renderText = text;
-    renderSpeed = speed;
-    renderDueMs = millis() + clusterRenderDelayMs(commitAtMs, nowMs, synced);
-    renderPending = true;
+    stageRender(text, speed, commitAtMs);
+    wlRowForget(heldShow);  // a legacy master's text: nothing to count on
   }
   return verdict;
 }
+
+WlShowVerdict clusterJudgeShow(uint32_t session, uint32_t gen) {
+  return wlRowJudgeShow(heldShow, session, gen);
+}
+
+bool clusterHandleShow(uint32_t session, uint32_t gen, const String& text, int speed,
+                       uint64_t commitAtMs) {
+  if (!clusterFollowerContact(policyState, millis())) return false;  // not paired
+  stageRender(text, speed, commitAtMs);
+  wlRowNoteTaken(heldShow, session, gen);
+  return true;
+}
+
+WlShowHeld clusterShowHeld() { return heldShow; }
 
 void clusterNoteLeaderQuiet(bool quiet) { leaderQuiet = quiet; }
 
@@ -313,6 +350,7 @@ void clusterHandleLeave() {
   leaderQuiet = false;  // #227: it described the master we left
   clockSetupChanged();
   renderPending = false;
+  wlRowForget(heldShow);
   membershipDirty = true;  // persistMembership clears the record
   SerialPrintln(F("cluster: released — unpaired (blank)"));
 }

@@ -7,10 +7,14 @@
 
 #include <stdint.h>
 
+#include "WallLinkHealth.h"
+
 struct FollowerLinkView {
   bool connected = false;   // Welcome received on the current connection
   uint32_t connects = 0;    // connections that reached Welcome, since boot
   uint32_t drops = 0;       // connections lost or refused, since boot
+  WlLinkHealth health;      // why the last one ended, how often lately (#689)
+  WlLinkState state = WlLinkState::Down;  // recovering = dialled, no Welcome yet
 };
 
 void linkLoopTick();

@@ -8,6 +8,7 @@
 // Never a takeover candidate: no promote gate exists here by design.
 
 #include <stdint.h>
+#include <string.h>
 
 #include "ClusterMemberPhase.h"
 
@@ -21,4 +22,19 @@ inline bool followerPhaseShowsBlank(ClusterFollowerPhase p) {
 // master written off.
 inline const char* followerPhaseName(ClusterFollowerPhase p) {
   return clusterFollowerPhaseName(p, "blank");
+}
+
+// Would a text, padded to the row's `width` units as busShowSegment pads it,
+// command exactly what the last render did (#689)? Then nothing would move,
+// and the render is skipped. `lastClean`: that render's writes all landed and
+// every unit read back its letter; otherwise the same text is rendered again.
+inline bool followerFrameUnchanged(bool lastClean, const char* last, const char* next, int width) {
+  if (!lastClean || width <= 0) return false;
+  const size_t lastLen = strlen(last), nextLen = strlen(next);
+  for (int i = 0; i < width; i++) {
+    const char a = (size_t)i < lastLen ? last[i] : ' ';
+    const char b = (size_t)i < nextLen ? next[i] : ' ';
+    if (a != b) return false;
+  }
+  return true;
 }

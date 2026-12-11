@@ -17,6 +17,11 @@
 // Rows are named by their index in the table, so a changed table means
 // reset(): every row dials again.
 //
+// Each row's text carries a gen of this master's session (#689,
+// ../link/WallLinkGen.h): one counter for every row, kept through reset(), so
+// a gen never repeats within a session whichever board holds a place. A row
+// whose Hello reports this session's desired gen is not sent the text again.
+//
 // One task only. Nothing here blocks or allocates.
 
 #include <stdint.h>
@@ -102,7 +107,7 @@ struct WallLinkCore {
         }
       }
       if (slot < 0) return -1;
-      drop(slot, "made way for a newer connection", hooks);
+      drop(slot, "made way for a newer connection", hooks, WlCloseReason::Replaced, nowMs);
     }
     conns[slot] = WallLinkConn{};
     conns[slot].open = true;
@@ -111,12 +116,12 @@ struct WallLinkCore {
   }
 
   // The socket of this connection is gone (closed by the row, or failed).
-  void closed(int conn) {
+  void closed(int conn, WlCloseReason why = WlCloseReason::Other, uint32_t nowMs = 0) {
     WallLinkConn& c = conns[conn];
     if (!c.open) return;
     if (c.row >= 0 && rows[c.row].conn == conn) {
       rows[c.row].conn = -1;
-      wallRowDropped(rows[c.row].contact);
+      wallRowDropped(rows[c.row].contact, why, nowMs);
     }
     c.open = false;
     c.row = -1;
@@ -140,11 +145,13 @@ struct WallLinkCore {
         if (readable) {
           message(conn, nowMs, hooks);
         } else if (c.row < 0) {
-          return drop(conn, "a first message that is no Hello", hooks);
+          return drop(conn, "a first message that is no Hello", hooks, WlCloseReason::Malformed, nowMs);
         }
       }
       if (!c.open) return;
-      if (state == WlFeed::Bad) return drop(conn, "not a link message", hooks);
+      if (state == WlFeed::Bad) {
+        return drop(conn, "not a link message", hooks, WlCloseReason::Malformed, nowMs);
+      }
       if (n == 0) return;
     }
   }
@@ -154,7 +161,7 @@ struct WallLinkCore {
     for (int i = 0; i < WALL_LINK_MAX_CONNS; i++) {
       const WallLinkConn& c = conns[i];
       if (c.open && c.row < 0 && wallLinkElapsed(nowMs, c.openedAtMs, WALL_LINK_HELLO_TIMEOUT_MS)) {
-        drop(i, "no Hello", hooks);
+        drop(i, "no Hello", hooks, WlCloseReason::NoGreeting, nowMs);
       }
     }
     for (int r = 0; r < WALL_LINK_MAX_ROWS; r++) {
@@ -169,7 +176,7 @@ struct WallLinkCore {
       // Keepalive only proves the row's TCP stack: a row that is not busy
       // answers pings, so silence means its program is stuck or gone.
       if (!row.contact.busy && wallLinkElapsed(nowMs, row.contact.lastHeardMs, WALL_LINK_LOST_MS)) {
-        drop(row.conn, "not heard from", hooks);
+        drop(row.conn, "not heard from", hooks, WlCloseReason::NotHeard, nowMs);
         continue;
       }
       // How to behave comes before what to show.
@@ -187,6 +194,7 @@ struct WallLinkCore {
         show.render_id = row.text.renderId;
         show.commit_at_ms = row.text.commitAtMs;
         show.speed = row.text.speed;
+        show.gen = row.text.gen;
         memcpy(show.text, row.text.text, sizeof(show.text));
         if (send(r, out, nowMs, hooks)) wallRowTextSent(row.text);
       } else if (wallJobDue(row.job, row.contact)) {
@@ -204,8 +212,13 @@ struct WallLinkCore {
 
   // The latest text for a row; it goes out when the row can take it.
   void setText(int row, const char* text, uint16_t speed, uint64_t commitAtMs) {
-    wallRowTextSet(rows[row].text, text, speed, commitAtMs);
+    if (wallRowTextSet(rows[row].text, text, speed, commitAtMs, gens + 1)) gens++;
   }
+
+  // This master's session (Welcome.session), minted once at its start; never
+  // 0 once set (0 = legacy: no gens are trusted).
+  void setSession(uint32_t s) { session = s; }
+  uint32_t sessionId() const { return session; }
 
   // A unit job for a row, named by op.op_id. It is written when the row can
   // take it and held open until the row reports its end, or time does
@@ -264,13 +277,15 @@ struct WallLinkCore {
   // The rows table changed: every connection goes and nothing is remembered.
   void reset(WallLinkHooks& hooks) {
     for (int i = 0; i < WALL_LINK_MAX_CONNS; i++) {
-      if (conns[i].open) drop(i, "rows table changed", hooks);
+      if (conns[i].open) drop(i, "rows table changed", hooks, WlCloseReason::TableChanged);
     }
     for (int r = 0; r < WALL_LINK_MAX_ROWS; r++) rows[r] = WallLinkRow{};
   }
 
  private:
   bool quiet = false;
+  uint32_t session = 0;
+  uint32_t gens = 0;  // the last gen given to any row's text in this session
   bool haveConfig = false;
   wl_Config config = wl_Config_init_zero;
   wl_ToMaster in;
@@ -309,9 +324,10 @@ struct WallLinkCore {
     return true;
   }
 
-  void drop(int conn, const char* why, WallLinkHooks& hooks) {
+  void drop(int conn, const char* why, WallLinkHooks& hooks,
+            WlCloseReason reason = WlCloseReason::Other, uint32_t nowMs = 0) {
     hooks.note(conn, conns[conn].row, why);
-    closed(conn);
+    closed(conn, reason, nowMs);
     hooks.close(conn);
   }
 
@@ -322,7 +338,7 @@ struct WallLinkCore {
       if (!isHello) return drop(conn, "no Hello first", hooks);
       return hello(conn, nowMs, hooks);
     }
-    if (isHello) return drop(conn, "a second Hello", hooks);
+    if (isHello) return drop(conn, "a second Hello", hooks, WlCloseReason::Malformed, nowMs);
     WallLinkRow& row = rows[c.row];
     wallRowHeard(row.contact, nowMs);
     if (in.which_body == wl_ToMaster_pong_tag) return;
@@ -333,7 +349,7 @@ struct WallLinkCore {
       row.contact.busy = in.body.update_state.phase == wl_UpdatePhase_UPDATE_DOWNLOADING;
     }
     if (in.which_body == wl_ToMaster_shown_tag) {
-      wallRowTextShown(row.text, in.body.shown.render_id);
+      wallRowTextShown(row.text, in.body.shown.render_id, in.body.shown.gen);
     }
     if (in.which_body == wl_ToMaster_op_state_tag && !wallJobAnswer(row.job, in.body.op_state)) {
       return;
@@ -356,7 +372,7 @@ struct WallLinkCore {
       if (!hooks.fromPairedAddress(conn, r) && !hooks.samePeer(row.conn, conn)) {
         return drop(conn, "its row is connected from another address", hooks);
       }
-      drop(row.conn, "replaced by a newer connection", hooks);
+      drop(row.conn, "replaced by a newer connection", hooks, WlCloseReason::Replaced, nowMs);
     }
     row.conn = (int8_t)conn;
     conns[conn].row = (int8_t)r;
@@ -367,13 +383,16 @@ struct WallLinkCore {
     out.which_body = wl_ToRow_welcome_tag;
     out.body.welcome.protocol = WALL_LINK_PROTOCOL;
     strncpy(out.body.welcome.master_id, hooks.masterId(), sizeof(out.body.welcome.master_id) - 1);
-    if (!send(r, out, nowMs, hooks)) return drop(conn, "Welcome not written", hooks);
+    out.body.welcome.session = session;
+    if (!send(r, out, nowMs, hooks)) {
+      return drop(conn, "Welcome not written", hooks, WlCloseReason::WriteFailed, nowMs);
+    }
 
     wallRowHeard(row.contact, nowMs);
     const bool restarted = wallRowNoteBoot(row.contact, h.boot_id);
     // No job outlives the row's restart: the caller fails them all.
     if (restarted) row.job = WallRowJob{};
-    wallRowTextResend(row.text);
+    wallRowTextReconnected(row.text, session, h.applied_session, h.applied_gen);
     // The row's Hello is copied out before `in` could be reused; telling the
     // settings only writes `out`.
     row.quietSent = false;

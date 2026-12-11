@@ -178,8 +178,27 @@ static void test_leader_contact_fresh_needs_a_real_recent_contact() {
   TEST_ASSERT_FALSE(clusterFollowerContactFresh(standalone, 1001));
 }
 
+// #689: a text the row shows already moves no flap.
+static void test_the_text_on_the_flaps_again_is_not_rendered() {
+  TEST_ASSERT_TRUE(followerFrameUnchanged(true, "HELLO", "HELLO", 8));
+  // Padded to the row's width as busShowSegment pads it.
+  TEST_ASSERT_TRUE(followerFrameUnchanged(true, "HELLO", "HELLO   ", 8));
+  TEST_ASSERT_TRUE(followerFrameUnchanged(true, "", "    ", 4));
+  // Only what the row's units show counts.
+  TEST_ASSERT_TRUE(followerFrameUnchanged(true, "ABCDX", "ABCDY", 4));
+  TEST_ASSERT_FALSE(followerFrameUnchanged(true, "HELLO", "HELLA", 8));
+  TEST_ASSERT_FALSE(followerFrameUnchanged(true, "HELLO", "HELL", 8));
+}
+
+static void test_a_render_that_did_not_land_cleanly_is_rendered_again() {
+  TEST_ASSERT_FALSE(followerFrameUnchanged(false, "HELLO", "HELLO", 8));
+  TEST_ASSERT_FALSE(followerFrameUnchanged(true, "HELLO", "HELLO", 0));  // no units known
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_the_text_on_the_flaps_again_is_not_rendered);
+  RUN_TEST(test_a_render_that_did_not_land_cleanly_is_rendered_again);
   RUN_TEST(test_boot_without_membership_is_standalone);
   RUN_TEST(test_boot_with_membership_holds_in_grace);
   RUN_TEST(test_join_enters_clustered_and_resets_seq_on_new_epoch);

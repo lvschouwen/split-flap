@@ -223,8 +223,26 @@ static void test_prefs_sit_behind_the_membership_blob() {
                         FOLLOWER_EEPROM_LEN);
 }
 
+// #689: the master posts its pairing again every 30 s while it has lost the
+// row; the same pairing must reach no flash write.
+static void test_the_same_pairing_again_is_no_change_to_store() {
+  uint8_t stored[FOLLOWER_MEMBERSHIP_BLOB_LEN];
+  uint8_t again[FOLLOWER_MEMBERSHIP_BLOB_LEN];
+  TEST_ASSERT_TRUE(followerMembershipEncode("master-a", "10.0.0.2", "CET-1CEST", stored,
+                                            "split-flap-row2"));
+  TEST_ASSERT_TRUE(followerMembershipEncode("master-a", "10.0.0.2", "CET-1CEST", again,
+                                            "split-flap-row2"));
+  TEST_ASSERT_FALSE(followerMembershipChanged(stored, again));
+  TEST_ASSERT_TRUE(followerMembershipEncode("master-a", "10.0.0.3", "CET-1CEST", again,
+                                            "split-flap-row2"));
+  TEST_ASSERT_TRUE(followerMembershipChanged(stored, again));  // the master moved
+  followerMembershipClear(again);
+  TEST_ASSERT_TRUE(followerMembershipChanged(stored, again));  // released
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_the_same_pairing_again_is_no_change_to_store);
   RUN_TEST(test_layout_is_the_one_boards_in_the_field_hold);
   RUN_TEST(test_pairing_round_trips);
   RUN_TEST(test_bytes_no_longer_used_are_written_as_zero);

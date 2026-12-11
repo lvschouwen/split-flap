@@ -246,6 +246,7 @@ static bool startAddressJob(const StagedOp& op, MaintGrade& grade) {
 }
 
 static void executeStagedOp() {
+  busFrameUnsure();  // #689: the drums may move
   StagedOp op = stagedOp;  // copy, then release the slot at the end
   MaintGrade grade = maintGradeWire(-1);
   switch (op.kind) {

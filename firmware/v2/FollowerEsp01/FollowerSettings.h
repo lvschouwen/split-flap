@@ -108,6 +108,13 @@ inline void followerMembershipClear(uint8_t* blob) {
   memset(blob, 0, FOLLOWER_MEMBERSHIP_BLOB_LEN);
 }
 
+// Does the record to store differ from what the EEPROM mirror holds? An
+// unchanged one is neither written nor committed (#689: a master re-posts its
+// pairing every 30 s while it has lost the row).
+inline bool followerMembershipChanged(const uint8_t* stored, const uint8_t* next) {
+  return memcmp(stored, next, FOLLOWER_MEMBERSHIP_BLOB_LEN) != 0;
+}
+
 // --- operator preferences (#513) ----------------------------------------------
 // A second, independent record directly behind the pairing, whose layout and
 // magic it leaves alone. magic | flags | check. Bytes a firmware

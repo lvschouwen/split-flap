@@ -7,6 +7,7 @@
 
 #include "FlapLetters.h"  // shared character/speed mapping
 #include "FollowerConfig.h"
+#include "FollowerPolicy.h"  // followerFrameUnchanged (#689)
 #include "FollowerWifi.h"  // followerRadioBusy (#505)
 #include "MotionBudget.h"  // motion admission (#505)
 #include "RenderStagger.h"  // sub-frame inrush stagger (#324)
@@ -15,8 +16,18 @@
 
 static uint32_t rendersSettled = 0;
 static bool settleReadPending = false;
+// #689: the last render's writes all landed and every unit read back its
+// letter, and no unit job ran since.
+static bool lastFrameClean = false;
 
 uint32_t busRendersSettled() { return rendersSettled; }
+
+bool busShowsFrame(const String& segment) {
+  return lastFrameValid && !reshowPending &&
+         followerFrameUnchanged(lastFrameClean, lastFrame.c_str(), segment.c_str(), displayWidth);
+}
+
+void busFrameUnsure() { lastFrameClean = false; }
 
 #if SERIAL_ENABLE == false
 // A settled render's re-read of every unit, and only then the count that
@@ -35,7 +46,10 @@ void settleReadTick() {
 static int writeToUnit(int unitIndex, int letter, int speed) {
   int status = unitWriteLetter(unitBus, (uint8_t)toI2cAddress(unitIndex),
                                (uint8_t)letter, (uint8_t)speed);
-  if (status != 0) unitErrors.note(unitIndex, millis());
+  if (status != 0) {
+    unitErrors.note(unitIndex, millis());
+    lastFrameClean = false;
+  }
   return status;
 }
 
@@ -146,6 +160,7 @@ void busShowSegment(const String& segment, int webSpeed) {
   lastFrame = segment;
   lastFrameSpeed = webSpeed;
   lastFrameValid = true;
+  lastFrameClean = true;  // until a write or a read-back says otherwise
 
   waitForRowToStop();
   admitMotion();
@@ -181,6 +196,7 @@ void busShowSegment(const String& segment, int webSpeed) {
     if (commanded[i] < 0 || !unitDrivable(unitFacts[i])) continue;  // #405
     int shown;
     if (!unitReadDisplayedLetter(unitBus, (uint8_t)toI2cAddress(i), shown)) {
+      lastFrameClean = false;
       continue;
     }
     if (shown == commanded[i]) continue;
@@ -190,6 +206,7 @@ void busShowSegment(const String& segment, int webSpeed) {
     resent++;
   }
   if (resent > 0) waitForRowToStop();
+  if (resent > 0) lastFrameClean = false;  // not read back a second time
 
   // #640: what the drums now read, for the master at once — the heartbeat
   // would take a round of the row. In a twiboot window or a reflash the

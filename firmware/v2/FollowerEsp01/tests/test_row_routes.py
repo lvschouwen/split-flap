@@ -68,7 +68,7 @@ def test_pairing_goes_through_the_policy_and_loop_writes_the_record():
 def test_a_changed_pairing_closes_the_open_connection():
     link = _code("FollowerLink.cpp")
     tick = link[link.index("void linkLoopTick()"):]
-    changed = tick.index('drop(F("paired with another master"));')
+    changed = tick.index('drop(F("paired with another master"),')
     assert changed < tick.index("sock.connect(host, WALL_LINK_PORT)")
     assert changed < tick.index("sock.available()"), "before anything is read from it"
     dial = tick[tick.index("sock.connect(host, WALL_LINK_PORT)"):tick.index("sendHello();")]

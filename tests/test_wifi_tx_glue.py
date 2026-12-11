@@ -63,13 +63,13 @@ def test_esp01_uplink_failures_feed_the_ladder_as_link_drops():
         < drop.index("followerTxUplinkFailed(why);") < drop.index("followerLinkNoteClosed(uplinkAck);") \
         < drop.index("sock.stop();")
     assert "followerLinkNoteClosed(uplinkAck);" in drop
-    for close in ('drop(F("no Welcome"), FollowerLinkClose::NoWelcome);',
-                  'drop(F("connection lost"), FollowerLinkClose::Lost);',
-                  'drop(F("write failed"), FollowerLinkClose::WriteFailed);'):
+    for close in ('drop(F("no Welcome"), FollowerLinkClose::NoWelcome,',
+                  'drop(F("connection lost"), FollowerLinkClose::Lost,',
+                  'drop(F("write failed"), FollowerLinkClose::WriteFailed,'):
         assert close in link, close
-    assert link.count("FollowerLinkClose::NoWelcome)") == 1
-    assert link.count("FollowerLinkClose::Lost)") == 1
-    assert link.count("FollowerLinkClose::WriteFailed)") == 1
+    assert link.count("FollowerLinkClose::NoWelcome,") == 1
+    assert link.count("FollowerLinkClose::Lost,") == 1
+    assert link.count("FollowerLinkClose::WriteFailed,") == 1
     wifi = re.sub(r"//[^\n]*", "", _src("FollowerEsp01/FollowerWifi.cpp"))
     owe = wifi[wifi.index("void followerTxUplinkFailed(const __FlashStringHelper* why) {"):]
     assert "followerLinkOweTxStep(txState)" in owe[:owe.index("\n}\n")]
