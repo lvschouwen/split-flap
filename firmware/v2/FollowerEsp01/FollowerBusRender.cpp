@@ -48,6 +48,8 @@ bool busShowsFrame(const String& segment) {
 
 void busFrameUnsure() { lastFrameClean = false; }
 
+bool busUnitsShowLastFrame() { return lastFrameValid && busShowsFrame(lastFrame); }
+
 #if SERIAL_ENABLE == false
 // A settled render's re-read of every unit, and only then the count that
 // sends the unit facts (#640): never inside a twiboot window or a reflash.

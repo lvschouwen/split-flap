@@ -113,3 +113,19 @@ def test_every_close_names_its_reason() -> None:
     assert drop.index("wlHealthNoteClose(") < drop.index("welcomed = false;")
     calls = re.findall(r"\bdrop\(F\([^;]*;", link)
     assert calls and all("WlCloseReason::" in c for c in calls), calls
+
+
+def test_a_welcome_with_a_held_text_checks_the_units_once() -> None:
+    """A Nano that reset on its own (no bus death, no rescue) is not re-shown
+    by the bus paths, and the master sends nothing to a row holding its text."""
+    cluster = _code("FollowerCluster.cpp")
+    joined = _body(cluster, "void clusterMasterConnected(uint32_t epoch) {")
+    assert "if (followerWelcomeCheckDue(heldShow.gen)) frameCheckDue = true;" in joined
+    check = _body(cluster, "static void frameCheckTick() {")
+    assert "followerFrameCheckStep(unitsFree, unitsFree && busUnitsShowLastFrame())" in check
+    assert check.index("FollowerFrameCheck::Wait) return;") < check.index("frameCheckDue = false;\n  if (step")
+    assert "busReshowLastFrame();" in check[check.index("FollowerFrameCheck::Reshow"):]
+    loop = _body(cluster, "void clusterLoopTick() {")
+    assert loop.index("frameCheckTick();") < loop.index("String text = renderText;")
+    render = _code("FollowerBusRender.cpp")
+    assert "return lastFrameValid && busShowsFrame(lastFrame);" in _body(render, "bool busUnitsShowLastFrame() {")

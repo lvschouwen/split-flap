@@ -39,6 +39,9 @@ static uint32_t renderDueMs = 0;
 // #689: the (session, gen) of the master's text this row took; forgotten
 // whenever the flaps stop showing it, so the master sends it again.
 static WlShowHeld heldShow;
+// A Welcome found the row holding a text: its units are checked once.
+static bool frameCheckDue = false;
+static void frameCheckTick();
 
 // The row is blanked by rendering a full-width space frame; track what the
 // row currently shows so blank transitions don't re-flap a blank row.
@@ -232,6 +235,8 @@ void clusterLoopTick() {
     clockShowing = false;
   }
 
+  frameCheckTick();
+
   if (renderPending && (int32_t)(millis() - renderDueMs) >= 0 &&
       !reflashInProgress(reflashProgress) && !unitJobHoldsRenders()) {
     // Copy-then-clear: an accepted render landing mid-show simply leaves
@@ -279,6 +284,25 @@ void clusterPair(const String& masterId, const String& masterHost) {
 void clusterMasterConnected(uint32_t epoch) {
   if (policyState.phase == ClusterFollowerPhase::Standalone) return;
   clusterFollowerJoin(policyState, millis(), epoch);
+  if (followerWelcomeCheckDue(heldShow.gen)) frameCheckDue = true;
+}
+
+// #689: the one check after a Welcome.
+static void frameCheckTick() {
+  if (!frameCheckDue) return;
+  if (renderPending || heldShow.gen == 0) {  // a text on its way, or none held any more
+    frameCheckDue = false;
+    return;
+  }
+  const bool unitsFree = !reflashInProgress(reflashProgress) && !unitJobHoldsRenders();
+  const FollowerFrameCheck step =
+      followerFrameCheckStep(unitsFree, unitsFree && busUnitsShowLastFrame());
+  if (step == FollowerFrameCheck::Wait) return;
+  frameCheckDue = false;
+  if (step == FollowerFrameCheck::Reshow) {
+    SerialPrintln(F("cluster: a unit does not show the held text — showing it again"));
+    busReshowLastFrame();
+  }
 }
 
 void clusterSetTz(const String& tz) {

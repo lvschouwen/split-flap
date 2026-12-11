@@ -632,19 +632,22 @@ void publish(uint32_t nowMs) {
   if (contactDue) contactPublishedAtMs = nowMs;
   for (int row = 0; row < WALL_LINK_MAX_ROWS; row++) {
     if (contactDue && core->rows[row].conn >= 0) factsDirty[row] = true;
+    // Judged every pass: "degraded" ages back to "up" when its window ends.
+    const WlLinkState state = wallRowLinkState(core->rows[row].contact, core->rows[row].text, nowMs);
+    if (state != facts[row].linkState) factsDirty[row] = true;
     if (!factsDirty[row]) continue;
     factsDirty[row] = false;
     facts[row].contact = core->rows[row].contact;
     facts[row].textApplied = wallRowTextApplied(core->rows[row].text);
-    facts[row].linkState = wallRowLinkState(core->rows[row].contact, core->rows[row].text, nowMs);
+    facts[row].linkState = state;
     wallStatePublishLink(row, facts[row]);
   }
 }
 
 // The rows table changed: every row starts over under its new place.
-void takeRowsTable() {
+void takeRowsTable(uint32_t nowMs) {
   if (wallStateRowsGeneration() == rowsGeneration) return;
-  core->reset(hooks);
+  core->reset(hooks, nowMs);
   updater.reset();
   rowsTable = wallStateRows(rowsGeneration);
   tellNames();
@@ -722,7 +725,7 @@ void flushRows(uint32_t nowMs) {
 void pass() {
   const uint32_t nowMs = millis();
   passNowMs = nowMs;
-  takeRowsTable();
+  takeRowsTable(nowMs);
   openListener(nowMs);
   if (listenFd >= 0) openTimeSocket();
   if (listenFd < 0) {

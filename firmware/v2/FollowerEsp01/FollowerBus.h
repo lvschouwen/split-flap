@@ -72,6 +72,9 @@ void busShowSegment(const String& segment, int webSpeed);
 // job or re-show since (FollowerPolicy.h followerFrameUnchanged), and every
 // drivable unit reading back its letter now. A few I2C reads, no motion.
 bool busShowsFrame(const String& segment);
+// #689: do the units show the last frame rendered? (busShowsFrame on it;
+// false when there is none.)
+bool busUnitsShowLastFrame();
 // A unit job is about to run: a drum may move, so the last render no longer
 // speaks for what the row shows.
 void busFrameUnsure();

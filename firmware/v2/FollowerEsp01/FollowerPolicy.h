@@ -24,6 +24,23 @@ inline const char* followerPhaseName(ClusterFollowerPhase p) {
   return clusterFollowerPhaseName(p, "blank");
 }
 
+// After a Welcome the master sends nothing to a row that holds its text
+// (#689), so a unit that reset on its own since (brownout, watchdog: no bus
+// death, no rescue, no re-show) would stay blank. A row that holds a text
+// checks its units once; a row that holds none is sent the text anyway.
+inline bool followerWelcomeCheckDue(uint32_t heldGen) { return heldGen != 0; }
+
+enum class FollowerFrameCheck : uint8_t {
+  Wait,    // a unit job or a reflash holds the units: ask again next pass
+  Done,    // every unit shows its letter: nothing moves
+  Reshow,  // a unit does not: the last frame goes out again (matching units stay put)
+};
+
+inline FollowerFrameCheck followerFrameCheckStep(bool unitsFree, bool unitsShowFrame) {
+  if (!unitsFree) return FollowerFrameCheck::Wait;
+  return unitsShowFrame ? FollowerFrameCheck::Done : FollowerFrameCheck::Reshow;
+}
+
 // Would a text, padded to the row's `width` units as busShowSegment pads it,
 // command exactly what the last render did (#689)? Then nothing would move,
 // and the render is skipped. `lastClean`: that render's writes all landed and

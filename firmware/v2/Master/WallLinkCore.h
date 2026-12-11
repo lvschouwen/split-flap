@@ -275,9 +275,9 @@ struct WallLinkCore {
   }
 
   // The rows table changed: every connection goes and nothing is remembered.
-  void reset(WallLinkHooks& hooks) {
+  void reset(WallLinkHooks& hooks, uint32_t nowMs = 0) {
     for (int i = 0; i < WALL_LINK_MAX_CONNS; i++) {
-      if (conns[i].open) drop(i, "rows table changed", hooks, WlCloseReason::TableChanged);
+      if (conns[i].open) drop(i, "rows table changed", hooks, WlCloseReason::TableChanged, nowMs);
     }
     for (int r = 0; r < WALL_LINK_MAX_ROWS; r++) rows[r] = WallLinkRow{};
   }

@@ -195,8 +195,24 @@ static void test_a_render_that_did_not_land_cleanly_is_rendered_again() {
   TEST_ASSERT_FALSE(followerFrameUnchanged(true, "HELLO", "HELLO", 0));  // no units known
 }
 
+// #689: the master sends nothing after a Welcome to a row that holds its
+// text, so a unit that reset on its own would stay blank: the row checks once.
+static void test_a_welcome_with_a_held_text_checks_the_units_once() {
+  TEST_ASSERT_TRUE(followerWelcomeCheckDue(5));
+  TEST_ASSERT_FALSE(followerWelcomeCheckDue(0));  // nothing held: the master sends the text
+}
+
+static void test_the_check_waits_for_free_units_and_moves_only_a_wrong_row() {
+  TEST_ASSERT_TRUE(FollowerFrameCheck::Wait == followerFrameCheckStep(false, false));
+  TEST_ASSERT_TRUE(FollowerFrameCheck::Wait == followerFrameCheckStep(false, true));
+  TEST_ASSERT_TRUE(FollowerFrameCheck::Done == followerFrameCheckStep(true, true));  // no flap moves
+  TEST_ASSERT_TRUE(FollowerFrameCheck::Reshow == followerFrameCheckStep(true, false));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_a_welcome_with_a_held_text_checks_the_units_once);
+  RUN_TEST(test_the_check_waits_for_free_units_and_moves_only_a_wrong_row);
   RUN_TEST(test_the_text_on_the_flaps_again_is_not_rendered);
   RUN_TEST(test_a_render_that_did_not_land_cleanly_is_rendered_again);
   RUN_TEST(test_boot_without_membership_is_standalone);
