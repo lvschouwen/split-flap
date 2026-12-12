@@ -96,6 +96,43 @@ static void test_ring_total_saturates() {
   TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, r.total);
 }
 
+static void test_stamp_survives_the_32_bit_wrap() {
+  const int64_t base = 4294967296LL * 3 - 100000;  // 100 ms before a wrap
+  const uint32_t st = wifiCanaryStamp(base);
+  TEST_ASSERT_EQUAL_INT64(base, wifiCanaryStampTime(st, base + 500000));  // across the wrap
+  TEST_ASSERT_EQUAL_INT64(base, wifiCanaryStampTime(st, base));
+  TEST_ASSERT_EQUAL_INT64(0, wifiCanaryStampTime(0, base));
+  TEST_ASSERT_EQUAL_UINT32(1, wifiCanaryStamp(4294967296LL * 2));  // 0 is "none"
+}
+
+static void test_gap_across_the_wrap_has_its_real_length() {
+  RxGapTracker t;
+  RxGap g{};
+  const int64_t last = 4294967296LL - 100000;
+  const uint32_t st = wifiCanaryStamp(last);
+  int64_t now = last + 600000;
+  TEST_ASSERT_FALSE(t.step(now, wifiCanaryStampTime(st, now), g));  // opens
+  now = last + 2000000;
+  TEST_ASSERT_FALSE(t.step(now, wifiCanaryStampTime(st, now), g));
+  const int64_t next = last + 2500000;
+  now = next + 1000;
+  TEST_ASSERT_TRUE(t.step(now, wifiCanaryStampTime(wifiCanaryStamp(next), now), g));
+  TEST_ASSERT_EQUAL_INT64(2500000, g.lenUs);
+}
+
+static void test_no_gap_is_recorded_while_the_keepalive_is_off() {
+  GatedGapTracker t;
+  RxGap g{};
+  const int64_t last = 5000000;
+  TEST_ASSERT_FALSE(t.step(false, last + 600000, last, g));
+  TEST_ASSERT_FALSE(t.step(false, last + 3000000, last, g));
+  TEST_ASSERT_FALSE(t.step(false, last + 3100000, last + 3050000, g));
+  TEST_ASSERT_FALSE(t.inner.inGap);
+  // Keepalive on: a real gap is reported again.
+  TEST_ASSERT_FALSE(t.step(true, last + 3800000, last + 3050000, g));
+  TEST_ASSERT_TRUE(t.step(true, last + 5000000, last + 4900000, g));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_no_gap_under_threshold);
@@ -108,5 +145,8 @@ int main(int, char**) {
   RUN_TEST(test_ring_keeps_the_last_eight_newest_first);
   RUN_TEST(test_ring_partial_fill);
   RUN_TEST(test_ring_total_saturates);
+  RUN_TEST(test_stamp_survives_the_32_bit_wrap);
+  RUN_TEST(test_gap_across_the_wrap_has_its_real_length);
+  RUN_TEST(test_no_gap_is_recorded_while_the_keepalive_is_off);
   return UNITY_END();
 }

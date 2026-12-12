@@ -109,3 +109,32 @@ struct GapRing {
     return ev[(total - 1 - i) % WIFI_CANARY_RING];
   }
 };
+
+// The RX stamp the input hook keeps: the low 32 bits of the microsecond clock
+// (a 64-bit atomic is not lock-free on the S3, and the hook runs per frame).
+// 0 = no frame yet, so a real stamp of 0 is stored as 1. The 64-bit time of
+// the frame comes back from the stamp's age, valid while that is under
+// 2^31 us (35 min); a gap is tracked from 400 ms.
+inline uint32_t wifiCanaryStamp(int64_t nowUs) {
+  const uint32_t s = (uint32_t)nowUs;
+  return s == 0 ? 1u : s;
+}
+inline int64_t wifiCanaryStampTime(uint32_t stamp, int64_t nowUs) {
+  if (stamp == 0) return 0;
+  return nowUs - (int64_t)(uint32_t)((uint32_t)nowUs - stamp);
+}
+
+// The detector means something only while the keepalive keeps the link busy:
+// an idle link is silent for longer than the gap threshold by itself. With
+// the keepalive off the tracker is held at its start, so no gap is opened or
+// reported, and the first frame after the session starts begins afresh.
+struct GatedGapTracker {
+  RxGapTracker inner;
+  bool step(bool keepaliveRunning, int64_t nowUs, int64_t lastRxUs, RxGap& out) {
+    if (!keepaliveRunning) {
+      inner = RxGapTracker{};
+      return false;
+    }
+    return inner.step(nowUs, lastRxUs, out);
+  }
+};

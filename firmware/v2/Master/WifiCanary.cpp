@@ -27,7 +27,7 @@ namespace {
 constexpr int64_t TICK_US = 50000;
 constexpr uint32_t PING_WAIT_MS = 500;
 
-std::atomic<int64_t> lastRxUs{0};
+std::atomic<uint32_t> lastRxStamp{0};  // low 32 bits of us: lock-free on the S3
 std::atomic<uint32_t> rxFrames{0};
 std::atomic<netif_input_fn> originalInput{nullptr};
 struct netif* hookedNetif = nullptr;
@@ -37,13 +37,19 @@ esp_ping_handle_t pingHandle = nullptr;
 uint32_t pingTarget = 0;
 uint32_t pingIntervalMs = 0;
 
-RxGapTracker gapTracker;
+std::atomic<uint32_t> pingOk{0};
+std::atomic<uint32_t> pingLost{0};
+
+GatedGapTracker gapTracker;
 LogThrottle throttle;
+// The ring and the total are written by netTask and copied by the web task:
+// both under this lock, a few dozen bytes.
+portMUX_TYPE ringMux = portMUX_INITIALIZER_UNLOCKED;
 GapRing ring;
 int64_t lastTickUs = 0;
 
 err_t canaryInput(struct pbuf* p, struct netif* inp) {
-  lastRxUs.store(esp_timer_get_time(), std::memory_order_relaxed);
+  lastRxStamp.store(wifiCanaryStamp(esp_timer_get_time()), std::memory_order_relaxed);
   rxFrames.fetch_add(1, std::memory_order_relaxed);
   return originalInput.load(std::memory_order_acquire)(p, inp);
 }
@@ -60,6 +66,9 @@ void hookTick() {
   SerialPrintln(F("wifi: rx hook on the station netif"));
 }
 
+void onPingReply(esp_ping_handle_t, void*) { pingOk.fetch_add(1, std::memory_order_relaxed); }
+void onPingTimeout(esp_ping_handle_t, void*) { pingLost.fetch_add(1, std::memory_order_relaxed); }
+
 void pingStop() {
   if (pingHandle == nullptr) return;
   esp_ping_stop(pingHandle);
@@ -73,13 +82,16 @@ void pingStart(uint32_t gw, uint32_t intervalMs) {
   esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
   cfg.count = ESP_PING_COUNT_INFINITE;
   cfg.interval_ms = intervalMs;
-  cfg.timeout_ms = PING_WAIT_MS;
+  // Never longer than the interval: a gateway that ignores ICMP must not slow the cadence.
+  cfg.timeout_ms = intervalMs < PING_WAIT_MS ? intervalMs : PING_WAIT_MS;
   cfg.data_size = 16;
   cfg.task_stack_size = 3072;
   cfg.task_prio = 1;
   cfg.target_addr.type = IPADDR_TYPE_V4;
   cfg.target_addr.u_addr.ip4.addr = gw;
   esp_ping_callbacks_t cbs = {};
+  cbs.on_ping_success = onPingReply;
+  cbs.on_ping_timeout = onPingTimeout;
   if (esp_ping_new_session(&cfg, &cbs, &pingHandle) != ESP_OK) {
     pingHandle = nullptr;
     return;
@@ -112,7 +124,9 @@ void reportGap(const RxGap& gap, int64_t tsfNow, int64_t nowUs) {
   const int64_t tsf = wifiCanaryTsfAt(tsfNow, nowUs, gap.startUs);
   GapEvent e{(uint32_t)(gap.startUs / 1000), (uint32_t)(gap.lenUs / 1000),
              wifiCanaryPhaseMs(tsf), (int8_t)(apOk ? ap.rssi : 0)};
+  portENTER_CRITICAL(&ringMux);
   ring.push(e);
+  portEXIT_CRITICAL(&ringMux);
   if (!throttle.allow(nowUs)) return;
   SerialPrintf("wifi: rx gap %lu ms at up %lu ms phase %lu ms rssi %d (+%lu not logged)\n",
                (unsigned long)e.lenMs, (unsigned long)e.upMs, (unsigned long)e.phaseMs, e.rssi,
@@ -138,31 +152,44 @@ void wifiCanaryTick() {
   keepaliveTick(up);
   if (!up) {
     // An outage is no RX gap: start over from the first frame after it.
-    gapTracker = RxGapTracker{};
-    lastRxUs.store(0, std::memory_order_relaxed);
+    gapTracker = GatedGapTracker{};
+    lastRxStamp.store(0, std::memory_order_relaxed);
     return;
   }
   hookTick();
+  // Only meaningful while the keepalive keeps the link busy (see the policy).
+  const bool detecting = pingHandle != nullptr;
+  if (!detecting) lastRxStamp.store(0, std::memory_order_relaxed);
   RxGap gap{};
   if (hookedNetif != nullptr &&
-      gapTracker.step(now, lastRxUs.load(std::memory_order_relaxed), gap)) {
+      gapTracker.step(detecting, now,
+                      wifiCanaryStampTime(lastRxStamp.load(std::memory_order_relaxed), now),
+                      gap)) {
     reportGap(gap, esp_wifi_get_tsf_time(WIFI_IF_STA), now);
   }
 }
 
 String wifiCanaryJson() {
+  GapRing snap;
+  portENTER_CRITICAL(&ringMux);
+  snap = ring;
+  portEXIT_CRITICAL(&ringMux);
+  // pingHandle is netTask's; a bool read of it is a stale-at-worst flag.
+  const bool on = pingHandle != nullptr;
   String out;
-  out.reserve(640);
-  char buf[160];
+  out.reserve(700);
+  char buf[200];
   snprintf(buf, sizeof(buf),
-           "{\"hooked\":%s,\"keepaliveMs\":%lu,\"keepaliveOn\":%s,\"rxFrames\":%lu,\"gaps\":%lu,"
-           "\"recent\":[",
+           "{\"hooked\":%s,\"keepaliveMs\":%lu,\"keepaliveOn\":%s,\"valid\":%s,"
+           "\"pingOk\":%lu,\"pingLost\":%lu,\"rxFrames\":%lu,\"gaps\":%lu,\"recent\":[",
            hookedNetif ? "true" : "false", (unsigned long)wifiCanaryKeepaliveMs(),
-           pingHandle ? "true" : "false",
-           (unsigned long)rxFrames.load(std::memory_order_relaxed), (unsigned long)ring.total);
+           on ? "true" : "false", on ? "true" : "false",
+           (unsigned long)pingOk.load(std::memory_order_relaxed),
+           (unsigned long)pingLost.load(std::memory_order_relaxed),
+           (unsigned long)rxFrames.load(std::memory_order_relaxed), (unsigned long)snap.total);
   out += buf;
-  for (uint8_t i = 0; i < ring.count(); i++) {
-    const GapEvent& e = ring.recent(i);
+  for (uint8_t i = 0; i < snap.count(); i++) {
+    const GapEvent& e = snap.recent(i);
     snprintf(buf, sizeof(buf), "%s{\"upMs\":%lu,\"lenMs\":%lu,\"phaseMs\":%lu,\"rssi\":%d}",
              i ? "," : "", (unsigned long)e.upMs, (unsigned long)e.lenMs,
              (unsigned long)e.phaseMs, e.rssi);
