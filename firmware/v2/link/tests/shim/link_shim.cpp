@@ -6,7 +6,8 @@
 // WallShowPolicy.h's clock target, and WallLinkStream.h's framing, with the
 // sockets replaced by byte buffers.
 // Row end: only the pure decision headers the row board's glue calls
-// (FollowerLinkPolicy.h, ClusterMemberPhase.h, FollowerClock.h); the glue that
+// (FollowerLinkPolicy.h, ClusterMemberPhase.h, FollowerClock.h, WallLinkGen.h,
+// FollowerPolicy.h's same-text rule); the glue that
 // sequences them (FollowerLink.cpp, FollowerCluster.cpp) is mirrored in Python.
 #include <stdint.h>
 #include <string.h>
@@ -19,6 +20,7 @@
 #include "FollowerLinkPolicy.h"
 #include "FollowerPolicy.h"
 #include "WallLinkCore.h"
+#include "WallLinkGen.h"
 #include "WallShowPolicy.h"
 
 namespace {
@@ -72,7 +74,12 @@ struct Shim : WallLinkHooks {
 };
 
 Shim* shim = nullptr;
+uint32_t sessions = 0;  // one per master start, as WallLink.cpp mints one
 ClusterFollowerState cf[WALL_LINK_MAX_ROWS];
+// A row's memory (#689): the text it took, and what this connection's master
+// was told of it.
+WlShowHeld held[WALL_LINK_MAX_ROWS];
+WlShowHeld told[WALL_LINK_MAX_ROWS];
 
 }  // namespace
 
@@ -81,6 +88,7 @@ extern "C" {
 void sh_reset() {
   delete shim;
   shim = new Shim;
+  shim->core.setSession(++sessions);
 }
 
 // ---- master end -------------------------------------------------------------
@@ -200,6 +208,25 @@ int sh_clock_eligible(int phase, int held, int tz, int synced, int fallbackClock
 }
 void sh_clock_text(int hour, int minute, int width, char* out) {
   followerClockText(hour, minute, width, out);
+}
+
+// WallLinkGen.h, over the row's held and told pair.
+int sh_row_judge_show(int i, uint32_t session, uint32_t gen) {
+  return (int)wlRowJudgeShow(held[i], session, gen);
+}
+void sh_row_note_taken(int i, uint32_t session, uint32_t gen) { wlRowNoteTaken(held[i], session, gen); }
+void sh_row_forget(int i) { wlRowForget(held[i]); }
+// The row says what it holds (Hello, Shown): out[] = session, gen.
+void sh_row_tell(int i, uint32_t* out) {
+  told[i] = held[i];
+  out[0] = told[i].session;
+  out[1] = told[i].gen;
+}
+void sh_row_untell(int i) { told[i] = WlShowHeld{}; }
+int sh_row_must_redial(int i) { return wlRowMustRedial(told[i], held[i]); }
+// FollowerPolicy.h: would this text move no flap?
+int sh_frame_unchanged(int lastClean, const char* last, const char* next, int width) {
+  return followerFrameUnchanged(lastClean != 0, last, next, width);
 }
 
 }  // extern "C"

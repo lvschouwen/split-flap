@@ -240,7 +240,6 @@ def test_a_row_that_does_not_read_gets_the_latest_text_only(make):
 # ---- restarts, duplicates, stale state --------------------------------------------------
 
 
-@known_gap("#689")
 def test_the_same_text_after_a_reconnect_moves_no_flap(make):
     w = make(clock=False)
     w.lib.sh_set_text(0, b"AAAAA", 80, 0)
@@ -254,7 +253,6 @@ def test_the_same_text_after_a_reconnect_moves_no_flap(make):
     assert len(row.renders) == painted  # an identical Show must not repaint the flaps
 
 
-@known_gap("#689")
 def test_a_stale_generation_replayed_after_a_reconnect_is_not_applied(make):
     w = make(clock=False)
     w.lib.sh_set_text(0, b"AAAAA", 80, 0)
@@ -269,6 +267,46 @@ def test_a_stale_generation_replayed_after_a_reconnect_is_not_applied(make):
     w.inject_to_row(row, show=w.pb.Show(render_id=51, gen=6, text="STALE"))
     w.run(w.now + 2000)
     assert "STALE" not in [t for _, t, _ in row.timeline]
+
+
+def test_a_reconnect_resends_only_when_the_applied_gen_differs(make):
+    w = make(clock=False)
+    w.lib.sh_set_text(0, b"AAAAA", 80, 0)
+    settle(w)
+    row = w.rows[0]
+
+    def reconnect():
+        seen, connects = len(row.shows), row.connect_count
+        w.run(w.now + 12_000)
+        assert row.connect_count == connects + 1 and w.master_row(0)["applied"] == 1
+        return [(text, gen) for _, _, text, gen in row.shows[seen:]]
+
+    w.reset_conn(row)
+    assert reconnect() == []  # the row reports the desired gen: nothing is sent
+    w.reset_conn(row)
+    w.lib.sh_set_text(0, b"BBBBB", 80, 0)  # changed as the stream dies
+    sent = reconnect()
+    assert [text for text, _ in sent] == ["BBBBB"] and row.display == "BBBBB"
+    row.reboot(w.now)  # holds nothing: the same gen again
+    assert reconnect() == sent
+    painted = len(row.renders)
+    w.restart_master()  # another session numbers anew: sent again, no flap moves
+    w.lib.sh_set_text(0, b"BBBBB", 80, 0)
+    assert [text for text, _ in reconnect()] == ["BBBBB"]
+    assert len(row.renders) == painted
+
+
+def test_a_text_the_row_gave_up_for_its_clock_comes_back(make):
+    w = make(clock=False)
+    w.lib.sh_set_text(0, b"AAAAA", 80, 0)
+    settle(w)
+    row = w.rows[0]
+    start = w.now + 1000
+    w.net.blackhole(start, start + 200_000)
+    w.run(start + 200_000)
+    assert row.display != "AAAAA"  # the fallback clock took the flaps
+    w.run(w.now + 30_000)
+    assert row.welcomed and row.display == "AAAAA" and w.master_row(0)["applied"] == 1
 
 
 def test_master_restart_converges_without_a_blank(make):

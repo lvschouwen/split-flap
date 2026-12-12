@@ -4,9 +4,12 @@ What runs for real: the master end. `shim/link_shim.cpp` wraps the production
 WallLinkCore (connections, Hello, text, timers), WallShowPolicy.h's clock
 target and WallLinkStream.h's framing; the row end's decisions come from the
 production pure headers (FollowerLinkPolicy.h, ClusterMemberPhase.h,
-FollowerClock.h) through the same shim. What is Python: the sequencing of the
+FollowerClock.h, WallLinkGen.h, FollowerPolicy.h) through the same shim. What is Python: the sequencing of the
 row board's glue (RowModel mirrors FollowerLink.cpp and FollowerCluster.cpp,
 cited per method), the virtual clock, and the transport.
+
+Not modelled: units that change on their own (so the row's one unit check
+after a Welcome never finds anything), rescue mode, and re-pairing.
 
 Simulated transport faults (not WiFi-driver behaviour): the transport is a
 reliable ordered byte stream, as TCP is. A blackhole HOLDS bytes and delivers
@@ -31,6 +34,7 @@ STEP_MS = 50
 EPOCH0_MS = 1_800_000_000_000 - (1_800_000_000_000 % 60000) + 30000  # mid-minute
 WIDTH = 5
 TAG = {"hello": 1, "pong": 2}  # replaced by the generated module's own numbers below
+APPLY, DUPLICATE, LEGACY = 0, 1, 2  # WlShowVerdict
 
 
 def epoch_ms(now: int) -> int:
@@ -108,6 +112,13 @@ def load(so: Path):
         "sh_render_delay": (u32, [u64, u64, ctypes.c_int]),
         "sh_clock_eligible": (ctypes.c_int, [ctypes.c_int] * 5),
         "sh_clock_text": (None, [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]),
+        "sh_row_judge_show": (ctypes.c_int, [ctypes.c_int, u32, u32]),
+        "sh_row_note_taken": (None, [ctypes.c_int, u32, u32]),
+        "sh_row_forget": (None, [ctypes.c_int]),
+        "sh_row_tell": (None, [ctypes.c_int, ctypes.POINTER(u32)]),
+        "sh_row_untell": (None, [ctypes.c_int]),
+        "sh_row_must_redial": (ctypes.c_int, [ctypes.c_int]),
+        "sh_frame_unchanged": (ctypes.c_int, [ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]),
     }
     for name, (res, args) in sig.items():
         fn = getattr(lib, name)
@@ -211,6 +222,10 @@ class RowModel:
         self.clock_showing = False
         self.shown_minute = None
         self.last_phase_tick = now
+        self.link_session = 0
+        self.last_frame: str | None = None  # the board's RAM: gone with a reboot
+        self.w.lib.sh_row_forget(self.index)
+        self.w.lib.sh_row_untell(self.index)
         self.w.lib.sh_cf_boot(self.index, now, 1)  # a stored membership boots into Grace
 
     def reboot(self, now: int) -> None:
@@ -226,7 +241,7 @@ class RowModel:
 
     # -- output
     def paint(self, now: int, text: str, source: str) -> None:
-        self.display = text
+        self.display = self.last_frame = text
         self.timeline.append((now, text, source))
         self.renders.append((now, text))
 
@@ -241,6 +256,7 @@ class RowModel:
         self.sock = None
         self.reader = io.Splitter()
         self.welcomed = self.dialled = False
+        self.w.lib.sh_row_untell(self.index)
         self.drop_count += 1
         self.backoff = self.w.lib.sh_backoff(self.backoff)
         self.next_dial = now + self.backoff
@@ -251,6 +267,13 @@ class RowModel:
         self.sock = None
         self.reader = io.Splitter()
         self.welcomed = self.dialled = False
+        self.w.lib.sh_row_untell(self.index)
+
+    def tell(self) -> tuple[int, int]:
+        """(session, gen) the row holds, noted as told to this connection's master."""
+        out = (ctypes.c_uint32 * 2)()
+        self.w.lib.sh_row_tell(self.index, out)
+        return out[0], out[1]
 
     def link_tick(self, now: int) -> None:
         w, lib = self.w, self.w.lib
@@ -269,8 +292,9 @@ class RowModel:
                 return
             self.connected_at = self.last_heard = now
             self.dialled = True
+            session, gen = self.tell()
             self.send(now, hello=w.pb.Hello(protocol=io.PROTOCOL, id=self.id, boot_id=self.boot_id,
-                                            width=WIDTH, **w.hello_extra(self)))
+                                            width=WIDTH, applied_session=session, applied_gen=gen))
             return
         c = self.sock
         gap = w.net.blocked(self.id, "m2r", now)
@@ -282,6 +306,9 @@ class RowModel:
                     return
         elif not gap and c.m2r.drained and (c.m2r.fin or c.reset):
             self.drop(now, "connection lost" if self.welcomed else "closed before Welcome")
+            return
+        if lib.sh_row_must_redial(self.index):
+            self.drop(now, "the text it was told of is no longer shown")
             return
         if not self.welcomed:
             if now - self.connected_at >= lib.sh_const(b"FOLLOWER_LINK_WELCOME_TIMEOUT_MS"):
@@ -303,6 +330,7 @@ class RowModel:
                 self.drop(now, "not the master this row is paired with")
                 return
             self.welcomed = True
+            self.link_session = m.welcome.session
             self.connect_count += 1
             self.backoff = 0
             lib.sh_cf_join(self.index, now, self.boot_id + self.connect_count)
@@ -311,25 +339,42 @@ class RowModel:
             return
         lib.sh_cf_contact(self.index, now)
         if kind == "show":
-            s = m.show
-            self.shows.append((now, s.render_id, s.text, s.gen))
-            verdict = lib.sh_cf_accept(self.index, now, self.boot_id + self.connect_count, s.render_id)
-            if verdict == 0:  # Apply
-                delay = lib.sh_render_delay(s.commit_at_ms, epoch_ms(now), 1)
-                self.pending = (s.text, now + min(delay, 5000))
-                self.send(now, shown=w.pb.Shown(render_id=s.render_id))
+            self.handle_show(now, m.show)
         elif kind == "config":
             self.tz_known = bool(m.config.tz)
             self.fallback_clock = m.config.fallback != 0
         elif kind == "ping":
             self.send(now, pong=w.pb.Pong())
 
+    def stage(self, now: int, s) -> None:
+        delay = self.w.lib.sh_render_delay(s.commit_at_ms, epoch_ms(now), 1)
+        self.pending = (s.text, now + min(delay, 5000))
+
+    def handle_show(self, now: int, s) -> None:
+        lib = self.w.lib
+        self.shows.append((now, s.render_id, s.text, s.gen))
+        verdict = lib.sh_row_judge_show(self.index, self.link_session, s.gen)
+        if verdict == LEGACY:
+            epoch = self.boot_id + self.connect_count
+            if lib.sh_cf_accept(self.index, now, epoch, s.render_id) != 0:  # not Apply
+                return
+            self.stage(now, s)
+            lib.sh_row_forget(self.index)
+        elif verdict == APPLY:
+            if not lib.sh_cf_contact(self.index, now):
+                return
+            self.stage(now, s)
+            lib.sh_row_note_taken(self.index, self.link_session, s.gen)
+        self.send(now, shown=self.w.pb.Shown(render_id=s.render_id, gen=s.gen))
+        self.tell()
+
     # -- FollowerCluster.cpp
     def cluster_tick(self, now: int) -> None:
         lib = self.w.lib
         if now - self.last_phase_tick >= 1000:
             self.last_phase_tick = now
-            lib.sh_cf_tick(self.index, now)
+            if lib.sh_cf_tick(self.index, now) and lib.sh_phase_blank(self.phase):
+                lib.sh_row_forget(self.index)
         if lib.sh_phase_blank(self.phase):
             if lib.sh_clock_eligible(self.phase, 1, int(self.tz_known), 1, int(self.fallback_clock)):
                 t = time.gmtime(epoch_ms(now) // 1000)
@@ -350,7 +395,9 @@ class RowModel:
         if self.pending and now >= self.pending[1]:
             text, _ = self.pending
             self.pending = None
-            self.paint(now, text, "show")
+            last = self.last_frame
+            if not lib.sh_frame_unchanged(last is not None, (last or "").encode(), text.encode(), WIDTH):
+                self.paint(now, text, "show")
             self.clock_showing = False
 
     def display_at(self, t: int) -> str:
@@ -378,7 +425,6 @@ class World:
         self.clock_phase_ms = 500
         self.tz = tz
         self.rows = [RowModel(self, i) for i in range(rows)]
-        self.hello_extra = lambda row: {}
         self.master_boots = 0
         self.master_start()
 
