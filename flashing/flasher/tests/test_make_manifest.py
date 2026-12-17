@@ -51,6 +51,7 @@ def repo(tmp_path):
     _git(tmp_path, "init", "-q")
     _git(tmp_path, "config", "user.email", "t@test")
     _git(tmp_path, "config", "user.name", "t")
+    _git(tmp_path, "config", "commit.gpgsign", "false")
     _commit(tmp_path, "firmware/v2/Unit/Unit.ino", "v1", "unit code")
     return tmp_path
 

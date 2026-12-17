@@ -209,6 +209,7 @@ def _repo(tmp_path):
     _git(tmp_path, "init", "-q", "-b", "master")
     _git(tmp_path, "config", "user.email", "t@example.invalid")
     _git(tmp_path, "config", "user.name", "t")
+    _git(tmp_path, "config", "commit.gpgsign", "false")
     (tmp_path / "README").write_text("x\n")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-q", "-m", "init")

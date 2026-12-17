@@ -22,7 +22,8 @@ import release  # noqa: E402
 
 
 def git(cwd: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+    done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org",
+                           "-c", "commit.gpgsign=false", *args],
                           cwd=cwd, text=True, capture_output=True, check=True)
     return done.stdout.strip()
 
